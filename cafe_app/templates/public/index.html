@@ -1,22 +1,107 @@
-<!-- Trang chủ ban đầu; menu thật được nối sau khi có model và hàm đọc dữ liệu. -->
-{% extends 'base.html' %}
-{% block title %}Trang chủ | Quán Cafe{% endblock %}
+{% extends "base.html" %}
+{% block title %}Thực đơn | Quán Cafe{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/order.css') }}">
+{% endblock %}
+
 {% block content %}
-<section class="hero">
-    <p class="eyebrow">Chào bạn đến với Quán Cafe</p>
-    <h1>Một chút cà phê<br>cho ngày của bạn.</h1>
-    <p class="lead">Dùng tại quán hoặc giao tận nơi, theo cách bạn thích.</p>
-</section>
-<section class="service-grid" aria-label="Các hình thức phục vụ">
-    <article class="service-card">
-        <span class="card-number">01</span>
-        <h2>Tại quán</h2>
-        <p>Chọn món và số bàn để nhân viên mang món đến đúng chỗ bạn.</p>
-    </article>
-    <article class="service-card">
-        <span class="card-number">02</span>
-        <h2>Giao tận nơi</h2>
-        <p>Để lại thông tin nhận hàng. Quán tự giao, thanh toán khi nhận.</p>
-    </article>
-</section>
+<header class="order-heading">
+    <h1>Thực đơn</h1>
+    <p>Đặt món tại quán hoặc giao tận nơi. Giao hàng thanh toán khi nhận.</p>
+</header>
+
+{% if error_message %}
+<p class="notice notice-error" role="alert">{{ error_message }}</p>
+{% endif %}
+
+{% if menu %}
+<form method="post" action="{{ url_for('public.index') }}" class="order-layout" id="order-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ticket" value="{{ ticket }}">
+    <section class="order-panel" aria-labelledby="menu-heading">
+        <h2 id="menu-heading">Chọn món</h2>
+        <p class="order-hint">Chọn số lượng cho tối đa 10 loại món. Để trống hoặc nhập 0 để bỏ món.</p>
+        <ul class="menu-list">
+            {% for item in menu %}
+            {% set field = "quantity_" ~ item.id %}
+            <li class="menu-row">
+                <div>
+                    <strong>{{ item.name }}</strong>
+                    <small>{{ item.category }} · {{ item.price_vnd|cafe_vnd }} / {{ item.unit }}</small>
+                </div>
+                <label class="menu-quantity">
+                    <span>Số lượng</span>
+                    <input type="number" min="0" max="99" step="1" inputmode="numeric"
+                           aria-label="Số lượng {{ item.name }}" name="{{ field }}"
+                           value="{{ values.get(field, '') }}" data-quantity>
+                </label>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    <section class="order-panel" aria-labelledby="cart-heading">
+        <h2 id="cart-heading">Thông tin đặt món</h2>
+        <label>Hình thức
+            <select id="order-type" name="order_type" required>
+                <option value="DINE_IN" {% if order_type == "DINE_IN" %}selected{% endif %}>Tại quán</option>
+                <option value="DELIVERY" {% if order_type == "DELIVERY" %}selected{% endif %}>Giao tận nơi</option>
+            </select>
+        </label>
+        <label>Số điện thoại
+            <input type="tel" name="phone" maxlength="30" autocomplete="tel" value="{{ values.get('phone', '') }}">
+        </label>
+        <div data-order-type="DINE_IN">
+            <label>Bàn (khi dùng tại quán)
+                <select name="table_id">
+                    <option value="">Chọn bàn</option>
+                    {% for table in tables %}
+                    <option value="{{ table.id }}" {% if values.get('table_id') == table.id|string %}selected{% endif %}>
+                        {{ table.code }} · {{ table.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </label>
+        </div>
+        <div data-order-type="DELIVERY">
+            <label>Tên người nhận
+                <input name="customer_name" maxlength="100" autocomplete="name"
+                       value="{{ values.get('customer_name', '') }}">
+            </label>
+            <label>Địa chỉ giao hàng
+                <input name="delivery_address" maxlength="255" autocomplete="street-address"
+                       value="{{ values.get('delivery_address', '') }}">
+            </label>
+        </div>
+        <label>Ghi chú
+            <textarea name="note" rows="2" maxlength="255">{{ values.get('note', '') }}</textarea>
+        </label>
+        <button class="button" type="submit" name="action" value="quote">Xem tổng tiền</button>
+        <p id="cart-changed" class="order-hint" role="status" hidden>Giỏ đã đổi. Hãy xem lại tổng tiền.</p>
+        {% if quote %}
+        <section class="order-summary" aria-labelledby="quote-heading" id="order-summary">
+            <h3 id="quote-heading">Giỏ hàng</h3>
+            <ul>
+                {% for line in quote["items"] %}
+                <li><span>{{ line.quantity }} × {{ line.name }}</span><span>{{ line.line_total_vnd|cafe_vnd }}</span></li>
+                {% endfor %}
+            </ul>
+            <dl>
+                <div><dt>Tiền món</dt><dd>{{ quote.subtotal_vnd|cafe_vnd }}</dd></div>
+                <div><dt>Phí phục vụ ({{ quote.service_fee_rate }}%)</dt><dd>{{ quote.service_fee_vnd|cafe_vnd }}</dd></div>
+                <div class="order-total"><dt>Tổng thanh toán</dt><dd>{{ quote.total_vnd|cafe_vnd }}</dd></div>
+            </dl>
+        </section>
+        {% endif %}
+        {% if ticket %}
+        <button class="button order-confirm" type="submit" name="action" value="submit">Đặt món</button>
+        {% endif %}
+    </section>
+</form>
+{% elif not error_message %}
+<p class="notice">Quán chưa có món đang bán.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/order.js') }}" defer></script>
 {% endblock %}

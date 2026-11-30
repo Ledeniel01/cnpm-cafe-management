@@ -1,8 +1,9 @@
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import login_user, logout_user
 
+from .constants import ROLE_ADMIN
 from .extensions import db, login_manager
 from .models import User
 from .staff import staff_bp
@@ -20,10 +21,17 @@ def load_user(user_id):
 
 
 def _safe_next(target):
-    if target and not urlparse(target).netloc and target.startswith("/") \
-            and not target.startswith("//"):
-        return target
-    return None
+    if not target or not target.startswith("/") or target.startswith("//"):
+        return None
+    if "\\" in target or any(ord(char) < 32 or ord(char) == 127 for char in target):
+        return None
+    try:
+        parsed = urlsplit(target)
+    except ValueError:
+        return None
+    if parsed.scheme or parsed.netloc:
+        return None
+    return target
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -34,8 +42,8 @@ def login():
         user = User.query.filter_by(username=username).first()
         if user and user.is_active and user.check_password(password):
             login_user(user)
-            return redirect(_safe_next(request.args.get("next"))
-                            or url_for("staff.index"))
+            home = "admin.index" if user.role == ROLE_ADMIN else "staff.index"
+            return redirect(_safe_next(request.args.get("next")) or url_for(home))
         flash("Sai tên đăng nhập hoặc mật khẩu.", "error")
     return render_template("auth/login.html")
 

@@ -1,5 +1,5 @@
-"""Model v1. Giả định: cafe_app/extensions.py có `db = SQLAlchemy()`."""
-from datetime import datetime
+"""Model tuần 1 cho tài khoản, đơn hàng và nền dữ liệu kho."""
+from datetime import datetime, timezone
 
 from flask_login import UserMixin
 from sqlalchemy import CheckConstraint, UniqueConstraint
@@ -7,7 +7,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .constants import (
     MONEY_PRECISION, MONEY_SCALE, QTY_PRECISION, QTY_SCALE,
-    ROLE_STAFF, STATUS_NEW, ORDER_DINE_IN,
+    ROLE_STAFF, STATUS_NEW, ORDER_DINE_IN, PAYMENT_UNPAID,
 )
 from .extensions import db
 
@@ -15,10 +15,14 @@ Money = db.Numeric(MONEY_PRECISION, MONEY_SCALE)
 Qty = db.Numeric(QTY_PRECISION, QTY_SCALE)
 
 
+def utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 class TimestampMixin:
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow,
-                           onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow,
+                           onupdate=utcnow)
 
 
 class User(UserMixin, TimestampMixin, db.Model):
@@ -78,17 +82,25 @@ class Order(TimestampMixin, db.Model):
     order_type = db.Column(db.String(20), nullable=False, default=ORDER_DINE_IN)
     table_id = db.Column(db.Integer, db.ForeignKey("dining_tables.id"), nullable=True)
     customer_name = db.Column(db.String(100), nullable=False, default="")
-    customer_phone = db.Column(db.String(20), nullable=False, index=True)
+    customer_phone = db.Column(db.String(30), nullable=False, index=True)
+    delivery_address = db.Column(db.String(255), nullable=True)
+    submission_key = db.Column(db.String(64), nullable=False, unique=True)
+    submission_fingerprint = db.Column(db.String(64), nullable=False)
     note = db.Column(db.String(255), nullable=False, default="")
 
     status = db.Column(db.String(20), nullable=False, default=STATUS_NEW, index=True)
+    payment_status = db.Column(db.String(20), nullable=False, default=PAYMENT_UNPAID, index=True)
+    unpaid_reason = db.Column(db.String(255), nullable=False)
     subtotal = db.Column(Money, nullable=False, default=0)
+    service_fee_rate = db.Column(db.Numeric(5, 2), nullable=False)
     fee_amount = db.Column(Money, nullable=False, default=0)
     total = db.Column(Money, nullable=False, default=0)
-    fee_snapshot = db.Column(db.Text, nullable=True)  # JSON các phí đã áp
+    fee_snapshot = db.Column(db.Text, nullable=True)  # Cột cũ, giữ tương thích dữ liệu.
 
     confirmed_at = db.Column(db.DateTime, nullable=True)
     confirmed_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    fulfilled_at = db.Column(db.DateTime, nullable=True)
+    fulfilled_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     paid_at = db.Column(db.DateTime, nullable=True)
     paid_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     cancelled_at = db.Column(db.DateTime, nullable=True)
@@ -101,6 +113,7 @@ class Order(TimestampMixin, db.Model):
     items = db.relationship("OrderItem", back_populates="order",
                             cascade="all, delete-orphan", order_by="OrderItem.id")
     confirmed_by = db.relationship("User", foreign_keys=[confirmed_by_id])
+    fulfilled_by = db.relationship("User", foreign_keys=[fulfilled_by_id])
     paid_by = db.relationship("User", foreign_keys=[paid_by_id])
     cancelled_by = db.relationship("User", foreign_keys=[cancelled_by_id])
 
@@ -144,7 +157,9 @@ class StockReceipt(TimestampMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(30), nullable=False, unique=True)
     supplier = db.Column(db.String(100), nullable=False, default="")
-    received_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    received_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    received_date = db.Column(db.Date, nullable=False)
+    submission_key = db.Column(db.String(64), nullable=False, unique=True)
     note = db.Column(db.String(255), nullable=False, default="")
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
 
@@ -159,6 +174,7 @@ class StockReceiptLine(db.Model):
     receipt_id = db.Column(db.Integer, db.ForeignKey("stock_receipts.id"), nullable=False)
     ingredient_id = db.Column(db.Integer, db.ForeignKey("ingredients.id"), nullable=False)
     quantity = db.Column(Qty, nullable=False)
+    unit = db.Column(db.String(20), nullable=False)
     unit_cost = db.Column(Money, nullable=False, default=0)
 
     receipt = db.relationship("StockReceipt", back_populates="lines")
@@ -169,7 +185,26 @@ class StockReceiptLine(db.Model):
     )
 
 
+class DailyUsage(TimestampMixin, db.Model):
+    """Tổng lượng dùng trong ngày của một nguyên liệu, do nhân viên ghi."""
+
+    __tablename__ = "daily_usages"
+    id = db.Column(db.Integer, primary_key=True)
+    ingredient_id = db.Column(db.Integer, db.ForeignKey("ingredients.id"), nullable=False)
+    usage_date = db.Column(db.Date, nullable=False)
+    used_quantity = db.Column(Qty, nullable=False)
+    recorded_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    ingredient = db.relationship("Ingredient")
+    recorded_by = db.relationship("User")
+    __table_args__ = (
+        UniqueConstraint("usage_date", "ingredient_id", name="uq_daily_usage_date_ingredient"),
+        CheckConstraint("used_quantity >= 0", name="ck_daily_usage_nonneg"),
+    )
+
+
 class MenuIngredientUsage(db.Model):
+    """Bảng từ model đầu, giữ tương thích với Admin. Không dùng để tự trừ kho."""
+
     __tablename__ = "menu_ingredient_usages"
     id = db.Column(db.Integer, primary_key=True)
     menu_item_id = db.Column(db.Integer, db.ForeignKey("menu_items.id"), nullable=False)

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Đơn hàng nội bộ | Quán Cafe{% endblock %}
+{% block content %}
+<h1>Đơn hàng nội bộ</h1>
+<form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Đăng xuất</button>
+</form>
+{% if orders.items %}
+<table>
+    <thead><tr><th>Mã đơn</th><th>Giờ đặt</th><th>Tiến độ</th><th>Thanh toán</th><th>Tổng tiền</th></tr></thead>
+    <tbody>
+    {% for order in orders.items %}
+        <tr>
+            <td><a href="{{ url_for('staff.order_detail', order_id=order.id) }}">{{ order.code }}</a></td>
+            <td>{{ order.created_at|cafe_vn_time }}</td>
+            <td>{{ statuses[order.status] }}</td>
+            <td>{{ "Đã trả" if order.payment_status == "PAID" else "Chưa trả" }}</td>
+            <td>{{ order.total|cafe_vnd }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+<nav aria-label="Trang đơn hàng">
+    {% if orders.has_prev %}<a href="{{ url_for('staff.index', page=orders.prev_num) }}">Trang trước</a>{% endif %}
+    <span>Trang {{ orders.page }} / {{ orders.pages }}</span>
+    {% if orders.has_next %}<a href="{{ url_for('staff.index', page=orders.next_num) }}">Trang sau</a>{% endif %}
+</nav>
+{% else %}
+<p>Trang này chưa có đơn.</p>
+{% endif %}
+{% endblock %}

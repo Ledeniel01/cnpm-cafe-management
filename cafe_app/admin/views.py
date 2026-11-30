@@ -5,6 +5,7 @@ View quản trị tuần 1: Thực đơn, Bàn, Phí dịch vụ.
 - Dùng current_user/role của Thái (auth.py), không có hệ login riêng.
 - KHÔNG có view cho Order/OrderItem: sửa đơn/thu tiền đi qua trang của Thái.
 """
+import re
 from decimal import Decimal, InvalidOperation
 
 from flask import abort, flash, redirect, request, url_for
@@ -16,11 +17,10 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, DecimalField, IntegerField, validators
 from wtforms.fields.core import UnboundField
 
-from ..constants import FEE_PERCENT, ROLE_ADMIN
+from ..constants import FEE_PERCENT, ROLE_ADMIN, SERVICE_FEE_CODE
 
 # Giới hạn kỹ thuật theo cột Money = Numeric(12, 0) trong models.py
 MAX_VND = 999_999_999_999
-DEFAULT_FEE_PERCENT = 5
 
 
 def _is_admin():
@@ -46,15 +46,22 @@ class VndField(IntegerField):
         if not valuelist:
             return
         raw = (valuelist[0] or "").strip()
-        for sep in (".", ",", " ", "₫"):
-            raw = raw.replace(sep, "")
-        if raw == "":
+        if raw.endswith("₫"):
+            raw = raw[:-1].rstrip()
+        if not raw:
             self.data = None
             return
-        if not raw.isdigit():
+        if re.fullmatch(r"[0-9]+", raw):
+            digits = raw
+        elif re.fullmatch(r"[0-9]{1,3}([., ])[0-9]{3}(?:\1[0-9]{3})*", raw):
+            digits = re.sub(r"[., ]", "", raw)
+        else:
             self.data = None
-            raise ValueError("Giá phải là số nguyên VND, không âm, không có phần lẻ (vd: 25000).")
-        self.data = int(raw)
+            raise ValueError("Giá phải là số nguyên VND (vd: 25000 hoặc 25.000).")
+        if len(digits.lstrip("0")) > 12:
+            self.data = None
+            raise ValueError("Giá không được vượt quá 999.999.999.999 VND.")
+        self.data = int(digits.lstrip("0") or "0")
 
 
 class PercentField(DecimalField):
@@ -303,73 +310,44 @@ class DiningTableView(AdminModelView):
 # ---------------------------------------------------------------------------
 
 class FeeView(AdminModelView):
-    """
-    Phí phục vụ theo phần trăm, 0–100%, mặc định 5%.
-    Không xóa (dùng 'Áp dụng' = Không). Đơn đã có giữ fee_snapshot riêng,
-    nên đổi phí chỉ ảnh hưởng đơn tạo sau đó.
-    """
+    """Quản lý mức phần trăm duy nhất áp dụng cho đơn mới."""
 
-    unique_message = "Mã phí đã tồn tại."
+    can_create = False
     can_delete = False
-
-    column_list = ["code", "name", "value", "is_active"]
-    column_labels = {
-        "code": "Mã phí",
-        "name": "Tên phí",
-        "value": "Mức phí",
-        "is_active": "Áp dụng",
-    }
+    column_list = ["name", "value", "is_active"]
+    column_labels = {"name": "Tên phí", "value": "Mức phí", "is_active": "Áp dụng"}
     column_formatters = {
-        "value": lambda v, c, m, p: (
-            f"{m.value.normalize():f}%" if m.kind == FEE_PERCENT
-            else f"{_vnd(m.value)} (cố định — không sửa ở trang này)"
-        ),
+        "value": lambda v, c, m, p: f"{m.value.normalize():f}%",
         "is_active": lambda v, c, m, p: _yes_no(m.is_active),
     }
-    column_filters = ["is_active"]
-
-    # Không cho chọn "kind": tuần 1 chỉ yêu cầu phí phần trăm
-    form_columns = ["code", "name", "value", "is_active"]
+    form_columns = ["value", "is_active"]
     form_overrides = {"value": PercentField, "is_active": BooleanField}
     form_args = {
-        "code": {
-            "label": "Mã phí (vd: SERVICE)",
-            "default": "SERVICE",
-            "filters": [lambda s: s.strip().upper() if isinstance(s, str) else s],
-            "validators": [
-                validators.InputRequired(message="Vui lòng nhập mã phí."),
-                validators.Length(max=30, message="Mã phí tối đa 30 ký tự."),
-            ],
-        },
-        "name": {
-            "label": "Tên phí",
-            "default": "Phí phục vụ",
-            "filters": [lambda s: s.strip() if isinstance(s, str) else s],
-            "validators": [
-                validators.InputRequired(message="Vui lòng nhập tên phí."),
-                validators.Length(max=100, message="Tên phí tối đa 100 ký tự."),
-            ],
-        },
         "value": {
-            "label": "Mức phí (%) — từ 0 đến 100",
-            "default": DEFAULT_FEE_PERCENT,
+            "label": "Mức phí (%)",
             "places": 2,
             "validators": [
                 validators.InputRequired(message="Vui lòng nhập mức phí."),
-                validators.NumberRange(min=0, max=100,
-                                       message="Phí phải nằm trong khoảng 0–100%%."),
+                validators.NumberRange(min=0, max=100, message="Phí phải từ 0 đến 100%%."),
             ],
         },
-        "is_active": {"label": "Áp dụng cho đơn mới", "default": True},
+        "is_active": {"label": "Áp dụng cho đơn mới"},
     }
 
+    def get_query(self):
+        return super().get_query().filter(self.model.code == SERVICE_FEE_CODE)
+
+    def get_count_query(self):
+        return super().get_count_query().filter(self.model.code == SERVICE_FEE_CODE)
+
+    def get_one(self, id):
+        fee = super().get_one(id)
+        return fee if fee is not None and fee.code == SERVICE_FEE_CODE else None
+
     def on_model_change(self, form, model, is_created):
-        if model.kind and model.kind != FEE_PERCENT and not is_created:
-            raise validators.ValidationError(
-                "Phí này không phải loại phần trăm; trang này chỉ sửa phí phần trăm."
-            )
-        model.kind = FEE_PERCENT
-        value = Decimal(model.value)
-        if value < 0 or value > 100:
+        if model.code != SERVICE_FEE_CODE:
+            raise validators.ValidationError("Chỉ được sửa phí phục vụ.")
+        if not Decimal(model.value).is_finite() or not 0 <= model.value <= 100:
             raise validators.ValidationError("Phí phải nằm trong khoảng 0–100%.")
-        model.value = value.quantize(Decimal("0.01"))
+        model.kind = FEE_PERCENT
+        model.value = Decimal(model.value).quantize(Decimal("0.01"))

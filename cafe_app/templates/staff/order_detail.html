@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Hóa đơn {{ order.code }} | Quán Cafe{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('staff.index') }}">Về danh sách đơn</a></p>
+<h1>Hóa đơn {{ order.code }}</h1>
+<p>Ngày đặt: {{ order.created_at|cafe_vn_time }} · {{ status }} · {{ "Chưa trả" if unpaid else "Đã trả" }}</p>
+<p>Số điện thoại: {{ order.customer_phone }}</p>
+{% if order.customer_name %}<p>Tên khách: {{ order.customer_name }}</p>{% endif %}
+{% if at_table %}
+<p>Tại quán · {{ order.table.name if order.table else "Chưa có bàn" }}</p>
+{% else %}
+<p>Giao hàng · {{ order.delivery_address }}</p>
+{% endif %}
+{% if order.note %}<p>Ghi chú: {{ order.note }}</p>{% endif %}
+<table>
+    <thead><tr><th>Món</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+    <tbody>
+    {% for item in order.items %}
+        <tr>
+            <td>{{ item.item_name }}</td><td>{{ item.quantity }} {{ item.unit }}</td>
+            <td>{{ item.unit_price|cafe_vnd }}</td><td>{{ item.line_total|cafe_vnd }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+<p>Tiền món: {{ order.subtotal|cafe_vnd }}</p>
+<p>Phí phục vụ ({{ order.service_fee_rate }}%): {{ order.fee_amount|cafe_vnd }}</p>
+<p><strong>Tổng thanh toán: {{ order.total|cafe_vnd }}</strong></p>
+{% if order.cancel_reason %}
+<p>Lý do hủy: {{ order.cancel_reason }}</p>
+{% elif unpaid %}
+<p>Lý do chưa trả: {{ order.unpaid_reason }}</p>
+{% else %}
+<p>Đã thu lúc {{ order.paid_at|cafe_vn_time }}{% if order.paid_by %} · {{ order.paid_by.full_name or order.paid_by.username }}{% endif %}</p>
+{% endif %}
+
+{% macro staff_action(endpoint, label) %}
+<form method="post" action="{{ url_for(endpoint, order_id=order.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="version" value="{{ order.version }}">
+    <button class="button" type="submit">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% if can_confirm %}{{ staff_action("staff.confirm", "Xác nhận hóa đơn") }}{% endif %}
+{% if can_fulfill %}{{ staff_action("staff.fulfill", "Ghi đã phục vụ / giao") }}{% endif %}
+{% if can_pay %}{{ staff_action("staff.pay", "Xác nhận đã thu tiền") }}{% endif %}
+{% endblock %}

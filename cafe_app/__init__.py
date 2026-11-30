@@ -29,6 +29,14 @@ def create_app(config_override=None):
     csrf.init_app(app)
     app.register_blueprint(public_bp)
 
+    from .admin import init_admin
+    from .auth import init_auth
+    from .cli import init_cli
+
+    init_auth(app)
+    init_admin(app)
+    init_cli(app)
+
     def render_http_error(error):
         code = error.code
         title, message = ERROR_CONTENT[code]

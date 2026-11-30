@@ -1,0 +1,131 @@
+/* Thực đơn và giỏ hàng dùng chung màu của trang khách. */
+
+.order-heading {
+    padding: 24px 0 12px;
+}
+
+.order-heading h1 {
+    margin-bottom: 8px;
+}
+
+.order-heading p,
+.order-hint {
+    color: var(--muted);
+}
+
+.order-layout {
+    display: grid;
+    grid-template-columns: 1fr minmax(300px, .8fr);
+    gap: 24px;
+    margin: 20px 0 40px;
+    align-items: start;
+}
+
+.order-panel {
+    min-width: 0;
+    background: #fffdf8;
+    border: 1px solid #e6ddcf;
+    border-radius: 10px;
+    padding: 22px;
+}
+
+.order-panel h2 {
+    margin-top: 0;
+}
+
+.order-panel label {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+
+.order-panel input,
+.order-panel select,
+.order-panel textarea {
+    width: 100%;
+    min-width: 0;
+    font: inherit;
+    padding: 7px 10px;
+    color: var(--ink);
+    background: white;
+    border: 1px solid #bdae9b;
+    border-radius: 5px;
+}
+
+.order-panel :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.order-panel .button {
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
+.order-panel .button:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.menu-list,
+.order-summary ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.menu-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-top: 1px solid #e6ddcf;
+}
+
+.menu-row small {
+    display: block;
+    color: var(--muted);
+}
+
+.menu-row .menu-quantity {
+    width: 82px;
+    flex: 0 0 82px;
+    margin: 0;
+}
+
+.menu-quantity span {
+    font-size: .85rem;
+}
+
+.order-summary {
+    margin-top: 20px;
+    border-top: 1px solid #e6ddcf;
+}
+
+.order-summary li,
+.order-summary dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.order-summary dd {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.order-summary .order-total {
+    font-weight: 700;
+}
+
+@media (max-width: 720px) {
+    .order-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .order-panel {
+        padding: 16px;
+    }
+}
