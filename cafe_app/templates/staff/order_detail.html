@@ -3,7 +3,7 @@
 {% block content %}
 <p><a href="{{ url_for('staff.index') }}">Về danh sách đơn</a></p>
 <h1>Hóa đơn {{ order.code }}</h1>
-<p>Ngày đặt: {{ order.created_at|cafe_vn_time }} · {{ status }} · {{ "Chưa trả" if unpaid else "Đã trả" }}</p>
+<p>Ngày đặt: {{ order.created_at|cafe_vn_time }} · {{ status }}{% if not cancelled %} · {{ "Chưa trả" if unpaid else "Đã trả" }}{% endif %}</p>
 <p>Số điện thoại: {{ order.customer_phone }}</p>
 {% if order.customer_name %}<p>Tên khách: {{ order.customer_name }}</p>{% endif %}
 {% if at_table %}
@@ -26,8 +26,10 @@
 <p>Tiền món: {{ order.subtotal|cafe_vnd }}</p>
 <p>Phí phục vụ ({{ order.service_fee_rate }}%): {{ order.fee_amount|cafe_vnd }}</p>
 <p><strong>Tổng thanh toán: {{ order.total|cafe_vnd }}</strong></p>
-{% if order.cancel_reason %}
+{% if cancelled %}
+<p>Đã hủy lúc {{ order.cancelled_at|cafe_vn_time }}{% if order.cancelled_by %} · {{ order.cancelled_by.full_name or order.cancelled_by.username }}{% endif %}</p>
 <p>Lý do hủy: {{ order.cancel_reason }}</p>
+<p>Lý do chưa trả trước khi hủy: {{ order.unpaid_reason }}</p>
 {% elif unpaid %}
 <p>Lý do chưa trả: {{ order.unpaid_reason }}</p>
 {% else %}
@@ -45,4 +47,42 @@
 {% if can_confirm %}{{ staff_action("staff.confirm", "Xác nhận hóa đơn") }}{% endif %}
 {% if can_fulfill %}{{ staff_action("staff.fulfill", "Ghi đã phục vụ / giao") }}{% endif %}
 {% if can_pay %}{{ staff_action("staff.pay", "Xác nhận đã thu tiền") }}{% endif %}
+
+{% if can_edit %}
+<h2>Sửa món (tối đa {{ max_items }} loại, số lượng 0 hoặc để trống là bỏ món)</h2>
+<form method="post" action="{{ url_for('staff.edit', order_id=order.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="version" value="{{ order.version }}">
+    <table>
+        <thead><tr><th>Món</th><th>Đơn giá</th><th>Số lượng</th></tr></thead>
+        <tbody>
+        {% for line in edit_lines %}
+            <tr><td>{{ line.item_name }}</td><td>{{ line.unit_price|cafe_vnd }} (giá đã lưu)</td>
+                <td><input type="number" name="quantity_{{ line.menu_item_id }}" min="0" max="99" value="{{ line.quantity }}"></td></tr>
+        {% endfor %}
+        {% for item in new_items %}
+            <tr><td>{{ item.name }} (thêm)</td><td>{{ item.price|cafe_vnd }}</td>
+                <td><input type="number" name="quantity_{{ item.id }}" min="0" max="99" value="0"></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <button class="button" type="submit">Lưu món</button>
+</form>
+
+<h2>Lý do chưa trả</h2>
+<form method="post" action="{{ url_for('staff.unpaid_reason', order_id=order.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="version" value="{{ order.version }}">
+    <input type="text" name="reason" maxlength="255" required value="{{ order.unpaid_reason }}">
+    <button class="button" type="submit">Lưu lý do</button>
+</form>
+
+<h2>Hủy đơn</h2>
+<form method="post" action="{{ url_for('staff.cancel', order_id=order.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="version" value="{{ order.version }}">
+    <input type="text" name="reason" maxlength="255" required placeholder="Lý do hủy">
+    <button class="button" type="submit">Hủy đơn</button>
+</form>
+{% endif %}
 {% endblock %}
