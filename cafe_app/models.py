@@ -1,4 +1,3 @@
-"""Model tuần 1 cho tài khoản, đơn hàng và nền dữ liệu kho."""
 from datetime import datetime, timezone
 
 from flask_login import UserMixin
@@ -186,7 +185,6 @@ class StockReceiptLine(db.Model):
 
 
 class DailyUsage(TimestampMixin, db.Model):
-    """Tổng lượng dùng trong ngày của một nguyên liệu, do nhân viên ghi."""
 
     __tablename__ = "daily_usages"
     id = db.Column(db.Integer, primary_key=True)
@@ -203,7 +201,6 @@ class DailyUsage(TimestampMixin, db.Model):
 
 
 class MenuIngredientUsage(db.Model):
-    """Bảng từ model đầu, giữ tương thích với Admin. Không dùng để tự trừ kho."""
 
     __tablename__ = "menu_ingredient_usages"
     id = db.Column(db.Integer, primary_key=True)

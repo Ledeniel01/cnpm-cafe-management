@@ -8,15 +8,16 @@
 </form>
 {% if orders.items %}
 <table>
-    <thead><tr><th>Mã đơn</th><th>Giờ đặt</th><th>Tiến độ</th><th>Thanh toán</th><th>Tổng tiền</th></tr></thead>
+    <thead><tr><th>Mã đơn</th><th>Giờ đặt</th><th>Tiến độ</th><th>Thanh toán</th><th>Tổng tiền</th><th>Lý do</th></tr></thead>
     <tbody>
     {% for order in orders.items %}
         <tr>
             <td><a href="{{ url_for('staff.order_detail', order_id=order.id) }}">{{ order.code }}</a></td>
             <td>{{ order.created_at|cafe_vn_time }}</td>
             <td>{{ statuses[order.status] }}</td>
-            <td>{{ "Đã trả" if order.payment_status == "PAID" else "Chưa trả" }}</td>
+            <td>{{ "Đã trả" if order.payment_status == "PAID" else ("—" if order.status == "CANCELLED" else "Chưa trả") }}</td>
             <td>{{ order.total|cafe_vnd }}</td>
+            <td>{% if order.status == "CANCELLED" %}Hủy: {{ order.cancel_reason }}{% elif order.payment_status == "UNPAID" %}Chưa trả: {{ order.unpaid_reason }}{% endif %}</td>
         </tr>
     {% endfor %}
     </tbody>
