@@ -1,5 +1,6 @@
 """
-View quản trị tuần 1: Thực đơn, Bàn, Phí dịch vụ.
+View quản trị: Thực đơn, Bàn, Phí dịch vụ (tuần 1) và lớp phân quyền dùng chung.
+Kho ở inventory_views.py, báo cáo ở report_views.py (tuần 2).
 
 - Phân quyền chặn ở is_accessible() (cả khi gõ URL trực tiếp), không chỉ ẩn menu.
 - Dùng current_user/role của Thái (auth.py), không có hệ login riêng.
@@ -96,8 +97,8 @@ def _yes_no(value):
 # Base view
 # ---------------------------------------------------------------------------
 
-class AdminHomeView(AdminIndexView):
-    """Trang /admin/ — cũng kiểm quyền."""
+class AdminAccessMixin:
+    """Dùng chung cho mọi view Admin (ModelView lẫn BaseView): chỉ ROLE_ADMIN."""
 
     def is_accessible(self):
         return _is_admin()
@@ -105,9 +106,17 @@ class AdminHomeView(AdminIndexView):
     def inaccessible_callback(self, name, **kwargs):
         return _deny()
 
+
+class AdminHomeView(AdminAccessMixin, AdminIndexView):
+    """Trang /admin/ — cũng kiểm quyền."""
+
     @expose("/")
     def index(self):
-        return self.render("admin/index.html")
+        from ..services.inventory import LOW_STOCK_THRESHOLD, format_qty, low_stock_ingredients
+
+        return self.render("admin/index.html", low_stock=low_stock_ingredients(),
+                           low_stock_threshold=format_qty(LOW_STOCK_THRESHOLD),
+                           format_qty=format_qty)
 
 
 class AdminForm(FlaskForm):
@@ -121,7 +130,7 @@ class AdminForm(FlaskForm):
         super().__init__(formdata=formdata, obj=obj, prefix=prefix, **kwargs)
 
 
-class AdminModelView(ModelView):
+class AdminModelView(AdminAccessMixin, ModelView):
     """ModelView gốc: chỉ ROLE_ADMIN, form có CSRF của Flask-WTF."""
 
     # CSRFProtect toàn cục của Long chặn POST không có token -> dùng FlaskForm
@@ -132,12 +141,6 @@ class AdminModelView(ModelView):
     can_export = False
     page_size = 50
     unique_message = "Giá trị này đã tồn tại."
-
-    def is_accessible(self):
-        return _is_admin()
-
-    def inaccessible_callback(self, name, **kwargs):
-        return _deny()
 
     def scaffold_form(self):
         """Việt hóa thông báo trùng lặp do Flask-Admin tự sinh."""

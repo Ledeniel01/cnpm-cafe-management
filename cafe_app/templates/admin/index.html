@@ -7,6 +7,19 @@
     Xin chào <strong>{{ current_user.full_name or current_user.username }}</strong> (Quản lý).
   </p>
 
+  {% if low_stock %}
+  <div class="alert alert-warning" data-test="low-stock-alert">
+    <strong>Cảnh báo sắp hết nguyên liệu (tồn dưới {{ low_stock_threshold }} đơn vị):</strong>
+    <ul class="mb-0 mt-1 pl-3">
+      {% for ing in low_stock %}
+      <li>
+        {{ ing.name }}: <strong>{{ format_qty(ing.stock_qty) }} {{ ing.unit }}</strong>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
   <div class="row">
     <div class="col-md-4 mb-3">
       <div class="card h-100 admin-card">
@@ -38,6 +51,43 @@
             Phí phục vụ từ 0 đến 100%, mặc định 5%. Đổi phí chỉ áp dụng cho đơn tạo sau đó.
           </p>
           <a href="{{ url_for('admin_fee.index_view') }}" class="btn btn-sm btn-primary">Quản lý phí</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-4 mb-3">
+      <div class="card h-100 admin-card">
+        <div class="card-body">
+          <h5 class="card-title">Nguyên liệu &amp; Nhập kho</h5>
+          <p class="card-text text-muted small">
+            Quản lý nguyên liệu, lập phiếu nhập nhiều dòng và tự động cộng tồn.
+          </p>
+          <a href="{{ url_for('admin_ingredient.index_view') }}" class="btn btn-sm btn-outline-primary mr-1">Nguyên liệu</a>
+          <a href="{{ url_for('admin_receipt.index') }}" class="btn btn-sm btn-primary">Phiếu nhập</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 mb-3">
+      <div class="card h-100 admin-card">
+        <div class="card-body">
+          <h5 class="card-title">Dùng trong ngày</h5>
+          <p class="card-text text-muted small">
+            Ghi tổng lượng nguyên liệu dùng trong ngày; sửa số sẽ tính tồn theo phần chênh lệch.
+          </p>
+          <a href="{{ url_for('admin_usage.index') }}" class="btn btn-sm btn-primary">Ghi lượng dùng</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 mb-3">
+      <div class="card h-100 admin-card">
+        <div class="card-body">
+          <h5 class="card-title">Báo cáo doanh thu</h5>
+          <p class="card-text text-muted small">
+            Xem tiền món, phí, tổng thu theo ngày/tháng (giờ VN) và biểu đồ tỷ lệ món bán.
+          </p>
+          <a href="{{ url_for('admin_report.index') }}" class="btn btn-sm btn-primary">Xem báo cáo</a>
         </div>
       </div>
     </div>
