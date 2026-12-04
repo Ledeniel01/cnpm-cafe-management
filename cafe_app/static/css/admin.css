@@ -22,3 +22,23 @@
     color: #dc3545;
     font-size: 0.875rem;
 }
+
+/* Kho tuần 2 */
+.stock-low {
+    color: #b45309;
+    font-weight: 600;
+}
+
+/* Báo cáo tuần 2 */
+.report-count {
+    background-color: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+}
+
+.chart-box {
+    max-width: 380px;
+    margin: 0 auto;
+}
