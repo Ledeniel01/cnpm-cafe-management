@@ -1,100 +1,117 @@
-{% extends 'admin/master.html' %}
+{% extends "admin/master.html" %}
+
+{% block page_title %}
+<header class="ops-heading">
+    <div>
+        <h1>Tổng quan</h1>
+        <p>Xin chào <strong>{{ current_user.full_name or current_user.username }}</strong> · {{ today.strftime('%d/%m/%Y') }}</p>
+    </div>
+</header>
+{% endblock %}
+
+{% macro empty(message) %}
+<p class="admin-empty-note">{{ message }}</p>
+{% endmacro %}
 
 {% block body %}
-<div class="py-3">
-  <h1 class="h3 mb-1">Trang quản trị</h1>
-  <p class="text-muted">
-    Xin chào <strong>{{ current_user.full_name or current_user.username }}</strong> (Quản lý).
-  </p>
+<div class="admin-kpis">
+    <a class="ops-panel admin-kpi admin-kpi-revenue" href="{{ url_for('admin_report.index') }}">
+        <span>Doanh thu hôm nay</span>
+        <strong>{{ vnd(revenue.total_vnd) }}</strong>
+        <span class="admin-kpi-link">Xem báo cáo ›</span>
+    </a>
+    <div class="ops-panel admin-kpi">
+        <span>Hóa đơn đã trả hôm nay</span>
+        <strong>{{ revenue.paid_count }}</strong>
+    </div>
+    <a class="ops-panel admin-kpi" href="{{ url_for('admin_ingredient.index_view') }}">
+        <span>Nguyên liệu sắp hết</span>
+        <strong{% if low_stock %} class="admin-stock-kpi"{% endif %}>{{ low_stock|length }}</strong>
+        <span class="admin-kpi-link">Xem nguyên liệu ›</span>
+    </a>
+</div>
 
-  {% if low_stock %}
-  <div class="alert alert-warning" data-test="low-stock-alert">
-    <strong>Cảnh báo sắp hết nguyên liệu (tồn dưới {{ low_stock_threshold }} đơn vị):</strong>
-    <ul class="mb-0 mt-1 pl-3">
-      {% for ing in low_stock %}
-      <li>
-        {{ ing.name }}: <strong>{{ format_qty(ing.stock_qty) }} {{ ing.unit }}</strong>
-      </li>
-      {% endfor %}
+{% if low_stock %}
+<div class="ops-notice ops-notice-warning admin-low-stock" data-test="low-stock-alert">
+    <strong>Tồn dưới {{ low_stock_threshold }} đơn vị</strong>
+    <ul>
+        {% for ingredient in low_stock %}
+        <li>{{ ingredient.name }} · {{ format_qty(ingredient.stock_qty) }} {{ ingredient.unit }}</li>
+        {% endfor %}
     </ul>
-  </div>
-  {% endif %}
+</div>
+{% endif %}
 
-  <div class="row">
-    <div class="col-md-4 mb-3">
-      <div class="card h-100 admin-card">
-        <div class="card-body">
-          <h5 class="card-title">Thực đơn</h5>
-          <p class="card-text text-muted small">
-            Thêm, sửa giá (VND), ngừng bán món. Món đã có trong đơn không xóa được, chỉ ngừng bán.
-          </p>
-          <a href="{{ url_for('admin_menu.index_view') }}" class="btn btn-sm btn-primary">Quản lý thực đơn</a>
+<div class="admin-dashboard">
+    <section class="ops-panel dashboard-column dashboard-menu">
+        <h2>Thực đơn</h2>
+        {% if menu %}
+        <ul class="dashboard-list">
+            {% for item in menu %}
+            <li><span>{{ item.name }}{% if not item.is_active %} <small>Ngừng bán</small>{% endif %}</span><strong>{{ vnd(item.price) }}/{{ item.unit }}</strong></li>
+            {% endfor %}
+        </ul>
+        {% else %}{{ empty("Chưa có món.") }}{% endif %}
+        <div class="dashboard-actions">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('admin_menu.create_view') }}">Thêm món</a>
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('admin_catalog.index') }}">Ảnh & phân loại</a>
         </div>
-      </div>
-    </div>
-    <div class="col-md-4 mb-3">
-      <div class="card h-100 admin-card">
-        <div class="card-body">
-          <h5 class="card-title">Bàn</h5>
-          <p class="card-text text-muted small">
-            Thêm, đổi tên, bật/tắt bàn. Tắt bàn chỉ ảnh hưởng đơn mới.
-          </p>
-          <a href="{{ url_for('admin_table.index_view') }}" class="btn btn-sm btn-primary">Quản lý bàn</a>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4 mb-3">
-      <div class="card h-100 admin-card">
-        <div class="card-body">
-          <h5 class="card-title">Phí dịch vụ</h5>
-          <p class="card-text text-muted small">
-            Phí phục vụ từ 0 đến 100%, mặc định 5%. Đổi phí chỉ áp dụng cho đơn tạo sau đó.
-          </p>
-          <a href="{{ url_for('admin_fee.index_view') }}" class="btn btn-sm btn-primary">Quản lý phí</a>
-        </div>
-      </div>
-    </div>
-  </div>
+    </section>
 
-  <div class="row">
-    <div class="col-md-4 mb-3">
-      <div class="card h-100 admin-card">
-        <div class="card-body">
-          <h5 class="card-title">Nguyên liệu &amp; Nhập kho</h5>
-          <p class="card-text text-muted small">
-            Quản lý nguyên liệu, lập phiếu nhập nhiều dòng và tự động cộng tồn.
-          </p>
-          <a href="{{ url_for('admin_ingredient.index_view') }}" class="btn btn-sm btn-outline-primary mr-1">Nguyên liệu</a>
-          <a href="{{ url_for('admin_receipt.index') }}" class="btn btn-sm btn-primary">Phiếu nhập</a>
+    <section class="ops-panel dashboard-column dashboard-tables">
+        <h2>Bàn</h2>
+        {% if tables %}
+        <ul class="dashboard-list">
+            {% for table in tables %}
+            <li><strong>{{ table.code }}</strong><span>{{ table.name }}{% if not table.is_active %} <small>Đã tắt</small>{% endif %}</span></li>
+            {% endfor %}
+        </ul>
+        {% else %}{{ empty("Chưa có bàn.") }}{% endif %}
+        <div class="dashboard-actions">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('admin_table.create_view') }}">Thêm bàn</a>
         </div>
-      </div>
-    </div>
-    <div class="col-md-4 mb-3">
-      <div class="card h-100 admin-card">
-        <div class="card-body">
-          <h5 class="card-title">Dùng trong ngày</h5>
-          <p class="card-text text-muted small">
-            Ghi tổng lượng nguyên liệu dùng trong ngày; sửa số sẽ tính tồn theo phần chênh lệch.
-          </p>
-          <a href="{{ url_for('admin_usage.index') }}" class="btn btn-sm btn-primary">Ghi lượng dùng</a>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4 mb-3">
-      <div class="card h-100 admin-card">
-        <div class="card-body">
-          <h5 class="card-title">Báo cáo doanh thu</h5>
-          <p class="card-text text-muted small">
-            Xem tiền món, phí, tổng thu theo ngày/tháng (giờ VN) và biểu đồ tỷ lệ món bán.
-          </p>
-          <a href="{{ url_for('admin_report.index') }}" class="btn btn-sm btn-primary">Xem báo cáo</a>
-        </div>
-      </div>
-    </div>
-  </div>
+    </section>
 
-  <div class="alert alert-secondary small mb-0">
-    Đơn hàng, xác nhận và thu tiền thực hiện ở trang nhân viên/thu ngân, không sửa tại trang quản trị.
-  </div>
+    <section class="ops-panel dashboard-column dashboard-fee">
+        <h2>Phí dịch vụ</h2>
+        <strong class="dashboard-rate">{{ '%g'|format(fee_rate) }}%</strong>
+        <div class="dashboard-actions">
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('admin_fee.index_view') }}">Quản lý phí</a>
+        </div>
+    </section>
+
+    <section class="ops-panel dashboard-column dashboard-stock">
+        <h2>Nguyên liệu &amp; Nhập kho</h2>
+        {% if ingredients %}
+        <ul class="dashboard-list">
+            {% for ingredient in ingredients %}
+            <li><span>{{ ingredient.name }}</span><strong>{{ format_qty(ingredient.stock_qty) }} {{ ingredient.unit }}</strong></li>
+            {% endfor %}
+        </ul>
+        {% else %}{{ empty("Chưa có nguyên liệu.") }}{% endif %}
+        <div class="dashboard-actions">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('admin_receipt.create') }}">Lập phiếu nhập</a>
+            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('admin_ingredient.index_view') }}">Xem nguyên liệu</a>
+        </div>
+    </section>
+
+    <section class="ops-panel dashboard-column dashboard-usage">
+        <h2>Dùng trong ngày</h2>
+        {% if daily_usage %}
+        <ul class="dashboard-list">
+            {% for usage in daily_usage %}
+            <li><span>{{ usage.ingredient.name }}</span><strong>{{ format_qty(usage.used_quantity) }} {{ usage.ingredient.unit }}</strong></li>
+            {% endfor %}
+        </ul>
+        {% else %}{{ empty("Chưa ghi lượng dùng hôm nay.") }}{% endif %}
+        <div class="dashboard-actions">
+            <a class="btn btn-primary btn-sm" href="{{ url_for('admin_usage.index') }}">Ghi lượng dùng</a>
+        </div>
+    </section>
+</div>
+
+<div class="ops-notice ops-notice-info dashboard-notice">
+    <span>Xem đơn, xác nhận và thu tiền ở trang Nhân viên.</span>
+    <a href="{{ url_for('staff.index') }}" class="ops-button ops-button-plain">Đến trang Nhân viên ›</a>
 </div>
 {% endblock %}

@@ -15,10 +15,14 @@ from flask_admin.contrib.sqla import ModelView
 from flask_admin.contrib.sqla.validators import Unique
 from flask_login import current_user
 from flask_wtf import FlaskForm
-from wtforms import BooleanField, DecimalField, IntegerField, validators
+from sqlalchemy import select
+from wtforms import BooleanField, DecimalField, FileField, IntegerField, SelectField, validators
 from wtforms.fields.core import UnboundField
 
-from ..constants import FEE_PERCENT, ROLE_ADMIN, SERVICE_FEE_CODE
+from ..constants import DEFAULT_SERVICE_RATE, FEE_PERCENT, ROLE_ADMIN, SERVICE_FEE_CODE
+from ..extensions import db
+from ..models import DailyUsage, DiningTable, Fee, Ingredient, MenuItem
+from ..services import catalog, reports
 
 # Giới hạn kỹ thuật theo cột Money = Numeric(12, 0) trong models.py
 MAX_VND = 999_999_999_999
@@ -112,11 +116,25 @@ class AdminHomeView(AdminAccessMixin, AdminIndexView):
 
     @expose("/")
     def index(self):
-        from ..services.inventory import LOW_STOCK_THRESHOLD, format_qty, low_stock_ingredients
+        from ..services.inventory import LOW_STOCK_THRESHOLD, format_qty, low_stock_ingredients, vn_today
 
-        return self.render("admin/index.html", low_stock=low_stock_ingredients(),
-                           low_stock_threshold=format_qty(LOW_STOCK_THRESHOLD),
-                           format_qty=format_qty)
+        today = vn_today()
+        fee = db.session.scalar(select(Fee).where(Fee.code == SERVICE_FEE_CODE))
+        fee_rate = DEFAULT_SERVICE_RATE if fee is None else (fee.value if fee.is_active else 0)
+        return self.render(
+            "admin/index.html",
+            low_stock=low_stock_ingredients(), low_stock_threshold=format_qty(LOW_STOCK_THRESHOLD),
+            format_qty=format_qty, vnd=_vnd, today=today,
+            menu=db.session.scalars(select(MenuItem).order_by(MenuItem.sort_order, MenuItem.name).limit(5)).all(),
+            tables=db.session.scalars(select(DiningTable).order_by(DiningTable.code).limit(5)).all(),
+            fee_rate=fee_rate,
+            ingredients=db.session.scalars(select(Ingredient).order_by(Ingredient.name).limit(5)).all(),
+            daily_usage=db.session.scalars(
+                select(DailyUsage).where(DailyUsage.usage_date == today)
+                .order_by(DailyUsage.id.desc()).limit(5)
+            ).all(),
+            revenue=reports.revenue_summary(reports.day_period(today)),
+        )
 
 
 class AdminForm(FlaskForm):
@@ -185,8 +203,12 @@ class MenuItemView(AdminModelView):
         "is_active": lambda v, c, m, p: _yes_no(m.is_active),
     }
 
-    form_columns = ["name", "category", "unit", "price", "is_active", "sort_order"]
-    form_overrides = {"price": VndField, "is_active": BooleanField}
+    form_columns = ["name", "category", "unit", "price", "photo_upload", "is_active", "sort_order"]
+    form_overrides = {"price": VndField, "is_active": BooleanField, "category": SelectField}
+    form_extra_fields = {
+        "photo_upload": FileField("Ảnh món (JPG, PNG hoặc WebP)",
+                                  render_kw={"accept": "image/jpeg,image/png,image/webp"}),
+    }
     form_args = {
         "name": {
             "label": "Tên món",
@@ -197,9 +219,8 @@ class MenuItemView(AdminModelView):
             ],
         },
         "category": {
-            "label": "Nhóm (vd: Cà phê, Trà)",
-            "filters": [lambda s: (s or "").strip()],
-            "validators": [validators.Length(max=50, message="Nhóm tối đa 50 ký tự.")],
+            "label": "Loại món",
+            "validators": [validators.InputRequired(message="Vui lòng chọn loại món.")],
         },
         "unit": {
             "label": "Đơn vị (vd: ly, phần, chai)",
@@ -230,6 +251,30 @@ class MenuItemView(AdminModelView):
         },
     }
 
+    def _set_categories(self, form):
+        form.category.choices = [("", "Chọn loại món")] + [
+            (category.name, category.name) for category in catalog.menu_categories()
+        ]
+        return form
+
+    def create_form(self, obj=None):
+        return self._set_categories(super().create_form(obj))
+
+    def edit_form(self, obj=None):
+        return self._set_categories(super().edit_form(obj))
+
+    def create_model(self, form):
+        try:
+            return super().create_model(form)
+        finally:
+            catalog.discard_image(getattr(form, "uncommitted_photo", None))
+
+    def update_model(self, form, model):
+        try:
+            return super().update_model(form, model)
+        finally:
+            catalog.discard_image(getattr(form, "uncommitted_photo", None))
+
     def on_model_change(self, form, model, is_created):
         if not model.name:
             raise validators.ValidationError("Vui lòng nhập tên món.")
@@ -237,6 +282,21 @@ class MenuItemView(AdminModelView):
             raise validators.ValidationError("Vui lòng nhập đơn vị.")
         if model.sort_order is None:
             model.sort_order = 0
+        if form.photo_upload.data:
+            form.previous_photo = model.image_filename
+            try:
+                form.uncommitted_photo = catalog.save_image(catalog.read_image(form.photo_upload.data))
+            except (ValueError, OSError) as error:
+                message = str(error) if isinstance(error, ValueError) else "Không ghi được ảnh món."
+                raise validators.ValidationError(message) from None
+            model.image_filename = form.uncommitted_photo
+
+    def after_model_change(self, form, model, is_created):
+        form.uncommitted_photo = None
+        catalog.discard_image(getattr(form, "previous_photo", None))
+
+    def after_model_delete(self, model):
+        catalog.discard_image(model.image_filename)
 
     def on_model_delete(self, model):
         from ..models import MenuIngredientUsage, OrderItem

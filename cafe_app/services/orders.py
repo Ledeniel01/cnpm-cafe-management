@@ -30,7 +30,7 @@ def get_menu_items():
     )
     return [
         {"id": m.id, "name": m.name, "category": m.category, "unit": m.unit,
-         "price_vnd": int(m.price), "price": int(m.price)}
+         "price_vnd": int(m.price), "price": int(m.price), "image_filename": m.image_filename}
         for m in rows
     ]
 
@@ -147,6 +147,16 @@ def _order_details(payload):
         "note": _text(payload, "note", "Ghi chú", 255),
     }
     return details, _cart_quantities(payload.get("items"))
+
+
+def quote_order(payload):
+    """Kiểm thông tin giao nhận trước khi mở hóa đơn xem trước."""
+    details, quantities = _order_details(payload)
+    if details["table_id"] is not None:
+        table = db.session.get(DiningTable, details["table_id"])
+        if table is None or not table.is_active:
+            raise OrderError("BAD_TABLE", "Bàn không còn khả dụng. Vui lòng chọn bàn khác.")
+    return _quote(quantities)
 
 
 def _existing_order(key, fingerprint):

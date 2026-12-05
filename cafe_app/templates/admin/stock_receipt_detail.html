@@ -1,8 +1,10 @@
 {% extends 'admin/master.html' %}
 
+{% block page_title %}{% endblock %}
+
 {% block body %}
-<div class="py-3">
-  <h1 class="h3 mb-1">Phiếu nhập <code>{{ receipt.code }}</code></h1>
+<div class="ops-panel admin-section">
+  <h1 class="ops-page-title mb-1">Phiếu nhập <code>{{ receipt.code }}</code></h1>
   <p class="text-muted">
     Ngày nhập {{ receipt.received_date.strftime('%d/%m/%Y') }}
     · Nhà cung cấp: {{ receipt.supplier or '—' }}
@@ -10,6 +12,7 @@
   </p>
   {% if receipt.note %}<p>Ghi chú: {{ receipt.note }}</p>{% endif %}
 
+  <div class="ops-table-wrap" role="region" aria-label="Các dòng phiếu nhập" tabindex="0">
   <table class="table table-sm">
     <thead>
       <tr>
@@ -33,6 +36,7 @@
       <tr><th colspan="3" class="text-right">Tổng tiền nhập</th><th class="text-right">{{ vnd(total_cost) }}</th><th></th></tr>
     </tfoot>
   </table>
+  </div>
 
   <a href="{{ url_for('.index') }}" class="btn btn-sm btn-outline-secondary">← Danh sách phiếu</a>
   <a href="{{ url_for('.create') }}" class="btn btn-sm btn-primary">+ Phiếu mới</a>

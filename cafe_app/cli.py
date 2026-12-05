@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from . import constants as C
 from .extensions import db
 from .models import DiningTable, Fee, Ingredient, MenuItem, User
+from .services.catalog import sync_menu_categories
 
 
 # Nâng tại chỗ từ PR tuần 1 đầu tiên, chỉ khi các bảng nghiệp vụ cũ còn rỗng.
@@ -59,6 +60,9 @@ def _schema_updates(engine):
             missing = set(table.columns.keys()) - actual.keys()
             if not missing:
                 continue
+            if table.name == "menu_items" and missing == {"image_filename"}:
+                statements.append("ALTER TABLE menu_items ADD COLUMN image_filename VARCHAR(48) NULL")
+                continue
             upgrade = OLD_SCHEMA_UPDATES.get(table.name)
             if not upgrade or missing != set(upgrade["columns"]):
                 raise click.ClickException(f"Bảng {table.name} có cấu trúc khác phiên bản dự kiến.")
@@ -81,7 +85,10 @@ def init_cafe_db(database):
             with engine.begin() as connection:
                 connection.exec_driver_sql(statement)
         db.create_all()
+        sync_menu_categories()
+        db.session.commit()
     except SQLAlchemyError as error:
+        db.session.rollback()
         raise click.ClickException("Không chuẩn bị được bảng Cafe. Kiểm kết nối và quyền tạo/sửa bảng.") from error
     click.echo("Cấu trúc CSDL Cafe đã sẵn sàng.")
 
@@ -98,7 +105,8 @@ def seed_cafe_demo(database):
     """Thêm món, bàn, phí và nguyên liệu mẫu nếu chúng chưa có."""
     _require_mysql_database(database)
     try:
-        _add_if_missing(MenuItem, {"name": "Cà phê sữa"}, {"category": "Cà phê", "unit": "ly", "price": 25000})
+        sync_menu_categories()
+        _add_if_missing(MenuItem, {"name": "Cà phê sữa"}, {"category": "Cafe", "unit": "ly", "price": 25000})
         _add_if_missing(MenuItem, {"name": "Bánh bơ"}, {"category": "Bánh", "unit": "cái", "price": 30000})
         _add_if_missing(DiningTable, {"code": "B01"}, {"name": "Bàn 1"})
         _add_if_missing(Fee, {"code": C.SERVICE_FEE_CODE}, {

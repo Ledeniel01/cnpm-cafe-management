@@ -1,11 +1,146 @@
 /* Thực đơn và giỏ hàng dùng chung màu của trang khách. */
 
 .order-heading {
-    padding: 24px 0 12px;
+    padding: 32px 0 12px;
+    text-align: center;
+    scroll-margin-top: 82px;
 }
 
 .order-heading h1 {
     margin-bottom: 8px;
+    font-family: Georgia, serif;
+}
+
+.order-heading p {
+    max-width: 720px;
+    margin-inline: auto;
+}
+
+.cafe-carousel {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    height: clamp(210px, 34vw, 450px);
+    background: var(--espresso);
+}
+
+.cafe-slide {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cafe-slide[hidden],
+.carousel-arrow[hidden],
+.carousel-nav[hidden],
+.menu-filters[hidden],
+.menu-row[hidden] {
+    display: none;
+}
+
+.carousel-arrow,
+.carousel-nav {
+    position: absolute;
+    z-index: 1;
+    color: white;
+    background: #2d1a13d9;
+}
+
+.carousel-arrow {
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+    border: 1px solid #ffffff90;
+    border-radius: 50%;
+    font-size: 1.7rem;
+    cursor: pointer;
+    transition: background-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.carousel-arrow:hover {
+    transform: translateY(-50%) scale(1.08);
+    background: #624130;
+    box-shadow: 0 4px 16px #21140c66;
+}
+
+.carousel-arrow:active {
+    transform: translateY(-50%) scale(.94);
+}
+
+.carousel-prev {
+    left: 16px;
+}
+
+.carousel-next {
+    right: 16px;
+}
+
+.carousel-nav {
+    inset: auto 0 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    width: fit-content;
+    max-width: calc(100% - 28px);
+    margin-inline: auto;
+    padding: 3px 8px;
+    border: 1px solid #fff0dc3d;
+    border-radius: 999px;
+    background: #39251ca6;
+}
+
+.carousel-dot {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 29px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.carousel-dot::before {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #fff0dca1;
+    content: "";
+    transition: width .23s ease, background-color .2s ease, transform .2s ease;
+}
+
+.carousel-dot:hover::before {
+    transform: scale(1.2);
+    background: var(--milk);
+}
+
+.carousel-dot:active::before {
+    transform: scale(.85);
+}
+
+.carousel-dot[aria-current="true"]::before {
+    width: 18px;
+    background: var(--milk);
+}
+
+.carousel-arrow:focus-visible,
+.carousel-dot:focus-visible {
+    outline: 2px solid var(--milk);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .carousel-arrow,
+    .carousel-dot::before {
+        transition: none;
+    }
 }
 
 .order-heading p,
@@ -27,6 +162,7 @@
     border: 1px solid #e6ddcf;
     border-radius: 10px;
     padding: 22px;
+    box-shadow: var(--card-shadow);
 }
 
 .order-panel h2 {
@@ -69,19 +205,83 @@
 }
 
 .menu-list,
-.order-summary ul {
+.order-dialog ul {
     list-style: none;
     margin: 0;
     padding: 0;
 }
 
 .menu-row {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 16px;
     padding: 12px 0;
     border-top: 1px solid #e6ddcf;
+}
+
+.menu-product {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.menu-product-copy {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.menu-filters {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 5px 3px 12px;
+}
+
+.menu-filter,
+.remove-item {
+    flex: none;
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    font-size: .86rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.menu-filter[aria-pressed="true"] {
+    background: var(--espresso);
+    color: var(--milk);
+}
+
+.remove-item {
+    border-color: transparent;
+    background: #b83c36;
+    color: white;
+}
+
+.remove-item:disabled {
+    background: #ece9e5;
+    color: #6f6961;
+    cursor: default;
+}
+
+.menu-photo {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    object-fit: cover;
+}
+
+.menu-photo-empty {
+    display: grid;
+    place-items: center;
+    background: #f3eadf;
+    font-size: 1.3rem;
 }
 
 .menu-row small {
@@ -99,25 +299,74 @@
     font-size: .85rem;
 }
 
-.order-summary {
-    margin-top: 20px;
-    border-top: 1px solid #e6ddcf;
+.order-dialog {
+    width: min(520px, calc(100% - 28px));
+    max-height: calc(100dvh - 32px);
+    padding: clamp(16px, 4vw, 30px);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fffdf8;
+    color: var(--ink);
+    box-shadow: var(--card-shadow);
 }
 
-.order-summary li,
-.order-summary dl div {
+.order-dialog[open]:not(:modal) {
+    position: static;
+    width: 100%;
+    margin-top: 18px;
+}
+
+.order-dialog::backdrop {
+    background: rgba(38, 22, 15, .6);
+}
+
+.order-dialog h3,
+.order-dialog h4 {
+    margin: 0 0 12px;
+}
+
+.order-dialog li,
+.order-dialog dl div {
     display: flex;
     justify-content: space-between;
     gap: 10px;
 }
 
-.order-summary dd {
-    margin: 0;
-    white-space: nowrap;
+.order-dialog li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
 }
 
-.order-summary .order-total {
+.order-dialog dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.order-dialog dt {
+    flex-shrink: 0;
+}
+
+.order-dialog small {
+    display: block;
+    color: var(--muted);
+}
+
+.order-dialog .order-total {
+    padding-top: 8px;
     font-weight: 700;
+}
+
+.dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.button-secondary {
+    background: var(--paper);
+    color: var(--ink);
 }
 
 @media (max-width: 720px) {
@@ -127,5 +376,38 @@
 
     .order-panel {
         padding: 16px;
+    }
+}
+
+@media (max-width: 450px) {
+    .menu-row {
+        gap: 8px;
+    }
+
+    .menu-product {
+        gap: 7px;
+    }
+
+    .menu-row .menu-quantity {
+        width: 62px;
+    }
+
+    .menu-photo {
+        width: 42px;
+        height: 42px;
+    }
+
+    .remove-item {
+        padding-inline: 7px;
+    }
+}
+
+@media (max-width: 370px) {
+    .menu-row {
+        grid-template-columns: 1fr auto;
+    }
+
+    .menu-product {
+        grid-column: 1 / -1;
     }
 }

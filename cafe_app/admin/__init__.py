@@ -12,6 +12,7 @@ from flask_admin import Admin
 from flask_admin.theme import Bootstrap4Theme
 
 from .inventory_views import DailyUsageView, IngredientView, StockReceiptView
+from .catalog_views import CatalogView
 from .report_views import RevenueReportView
 from .views import AdminHomeView, DiningTableView, FeeView, MenuItemView
 
@@ -31,6 +32,7 @@ def init_admin(app):
 
     admin.add_view(MenuItemView(MenuItem, db.session,
                                 name="Thực đơn", endpoint="admin_menu"))
+    admin.add_view(CatalogView(name="Ảnh & phân loại", endpoint="admin_catalog", url="catalog"))
     admin.add_view(DiningTableView(DiningTable, db.session,
                                    name="Bàn", endpoint="admin_table"))
     admin.add_view(FeeView(Fee, db.session,

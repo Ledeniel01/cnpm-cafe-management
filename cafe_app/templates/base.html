@@ -1,23 +1,30 @@
-<!-- Khung trang public dùng chung; không phụ thuộc vào auth hoặc model. -->
 <!doctype html>
 <html lang="vi">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{% block title %}Quán Cafe{% endblock %}</title>
+    <title>{% block title %}Kitty Cafe{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">
     {% block styles %}{% endblock %}
 </head>
 <body>
     <header class="site-header">
         <div class="page-width header-content">
-            <a class="brand" href="{{ url_for('public.index') }}">Quán Cafe</a>
-            <nav aria-label="Điều hướng chính">
-                <a href="{{ url_for('public.index') }}">Trang chủ</a>
+            <a class="brand" href="{{ url_for('public.index') }}">
+                {% if kitty_logo %}
+                <img src="{{ url_for('static', filename=kitty_logo) }}" alt="Kitty Cafe">
+                {% else %}
+                <span class="brand-monogram" aria-hidden="true">K</span>
+                <span>Kitty Cafe</span>
+                {% endif %}
+            </a>
+            <nav class="site-nav" aria-label="Điều hướng chính">
+                <a href="{{ url_for('public.index') }}" {% if request.endpoint == 'public.index' %}aria-current="page"{% endif %}>Trang Chủ</a>
             </nav>
         </div>
     </header>
+    {% block banner %}{% endblock %}
     <main class="page-width">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}

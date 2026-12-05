@@ -1,8 +1,10 @@
 {% extends 'admin/master.html' %}
 
+{% block page_title %}{% endblock %}
+
 {% block body %}
-<div class="py-3 report-page">
-  <h1 class="h3 mb-3">Báo cáo doanh thu</h1>
+<div class="ops-panel admin-section report-page">
+  <h1 class="ops-page-title mb-3">Báo cáo doanh thu</h1>
 
   <form method="get" class="form-inline mb-3 report-filter">
     <div class="btn-group btn-group-sm btn-group-toggle mr-3" role="group" aria-label="Loại báo cáo">
@@ -13,11 +15,12 @@
     {% if kind == 'month' %}
       <label for="month" class="mr-2">Tháng</label>
       <input type="month" id="month" name="month" class="form-control form-control-sm mr-2"
-             value="{{ period.start.strftime('%Y-%m') }}">
+             value="{{ today.strftime('%Y-%m') }}" min="{{ today.strftime('%Y-%m') }}"
+             max="{{ today.strftime('%Y-%m') }}" data-report-period>
     {% else %}
       <label for="date" class="mr-2">Ngày</label>
       <input type="date" id="date" name="date" class="form-control form-control-sm mr-2"
-             value="{{ period.start.isoformat() }}">
+             value="{{ period.start.isoformat() }}" max="{{ today.isoformat() }}" data-report-period>
     {% endif %}
     <button type="submit" class="btn btn-sm btn-primary">Xem</button>
   </form>
@@ -51,6 +54,7 @@
 
   {% if kind == 'month' %}
   <h2 class="h5 mt-4">Doanh thu từng ngày trong {{ period.label }}</h2>
+  <div class="ops-table-wrap" role="region" aria-label="Doanh thu từng ngày" tabindex="0">
   <table class="table table-sm report-daily">
     <thead><tr><th>Ngày</th><th class="text-right">Hóa đơn</th><th class="text-right">Tiền món</th>
       <th class="text-right">Phí</th><th class="text-right">Tổng thu</th></tr></thead>
@@ -64,6 +68,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% endif %}
 
   <h2 class="h5 mt-4">Tỷ lệ món bán theo số lượng — {{ month.label }}</h2>
@@ -74,7 +79,8 @@
       <p id="chart-fallback" class="text-muted small d-none">Không tải được Chart.js; xem số liệu ở bảng bên cạnh.</p>
     </div>
     <div class="col-lg-7">
-      <table class="table table-sm">
+      <div class="ops-table-wrap" role="region" aria-label="Số lượng món bán" tabindex="0">
+  <table class="table table-sm">
         <thead><tr><th>Món</th><th class="text-right">Số lượng</th><th class="text-right">Tỷ lệ</th>
           <th class="text-right">Doanh thu món</th></tr></thead>
         <tbody>
@@ -86,6 +92,7 @@
         </tbody>
         <tfoot><tr><th>Tổng</th><th class="text-right">{{ share.total_quantity }}</th><th class="text-right">100%</th><th></th></tr></tfoot>
       </table>
+  </div>
     </div>
   </div>
   <script type="application/json" id="item-share-data">{{ chart_data|tojson }}</script>
@@ -99,6 +106,7 @@
 
 {% block tail %}
 {{ super() }}
+<script src="{{ url_for('static', filename='js/report-period.js') }}" defer></script>
 {% if share['items'] %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="{{ url_for('static', filename='js/reports.js') }}"></script>

@@ -1,0 +1,35 @@
+{% import "ops/components.html" as ui with context %}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Nhân viên | Kitty Cafe{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ops.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/staff.css') }}">
+</head>
+<body class="ops-surface">
+    <a class="ops-skip" href="#ops-main">Đến nội dung</a>
+    <header class="staff-topbar">
+        <div class="staff-frame staff-topbar-inner">
+            <div class="staff-identity">
+                {{ ui.brand() }}
+                <a class="staff-section-link" href="{{ url_for('staff.index') }}" aria-current="page">Nhân viên</a>
+            </div>
+            <div class="ops-toolbar">
+                <a class="ops-home-link" href="{{ url_for('public.index') }}">Trang chủ</a>
+                {{ ui.account() }}
+                {{ ui.logout() }}
+            </div>
+        </div>
+    </header>
+    <main class="staff-frame staff-main" id="ops-main">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <div class="ops-notice ops-notice-{{ category }}" role="{{ 'alert' if category in ('error', 'danger') else 'status' }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

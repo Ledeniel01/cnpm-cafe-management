@@ -1,0 +1,46 @@
+{% extends 'admin/master.html' %}
+
+{% block page_title %}<header class="ops-heading"><h1>Ảnh & phân loại</h1></header>{% endblock %}
+
+{% block body %}
+<div class="catalog-grid">
+  <section class="ops-panel admin-section">
+    <h2 class="h5">Phân loại thực đơn</h2>
+    <ul>
+      {% for category in categories %}
+      <li>{{ category.name }}</li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{{ url_for('.create_category') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="category-name">Tên loại món</label>
+      <input class="form-control mb-2" id="category-name" name="name" maxlength="50" required>
+      <button class="btn btn-primary" type="submit">Thêm loại món</button>
+    </form>
+  </section>
+  <section class="ops-panel admin-section">
+    <h2 class="h5">Ảnh chạy trên trang chủ</h2>
+    <ul class="list-unstyled">
+      {% for slide in slides %}
+      <li class="catalog-photo-row">
+        <img class="admin-slide-thumb" src="{{ url_for('public.cafe_image', filename=slide.filename) }}" alt="{{ slide.alt_text or 'Ảnh trang chủ' }}">
+        <form method="post" action="{{ url_for('.delete_slide', slide_id=slide.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger" type="submit">Bỏ ảnh {{ loop.index }}</button>
+        </form>
+      </li>
+      {% else %}
+      <li class="text-muted">Chưa có ảnh trang chủ.</li>
+      {% endfor %}
+    </ul>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('.create_slide') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="slide-photo">Ảnh JPG, PNG hoặc WebP</label>
+      <input class="form-control-file mb-2" id="slide-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required>
+      <label for="slide-alt">Mô tả ảnh (không bắt buộc)</label>
+      <input class="form-control mb-2" id="slide-alt" name="alt_text" maxlength="120">
+      <button class="btn btn-primary" type="submit">Thêm ảnh</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

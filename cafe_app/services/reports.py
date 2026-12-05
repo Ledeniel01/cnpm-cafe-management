@@ -66,19 +66,20 @@ def month_period(year, month):
     return Period(PERIOD_MONTH, start, start + timedelta(days=last))
 
 
-def parse_period(kind, value):
-    """kind='day' + 'YYYY-MM-DD' hoặc kind='month' + 'YYYY-MM'. Rỗng -> hôm nay / tháng này."""
-    today = vn_today()
+def parse_period(kind, value, *, today=None):
+    """Ngày tương lai về hôm nay, chế độ tháng luôn dùng tháng hiện tại (giờ VN)."""
+    today = today or vn_today()
     value = (value or "").strip()
     try:
         if kind == PERIOD_MONTH:
-            if not value:
-                return month_period(today.year, today.month)
-            parsed = datetime.strptime(value, "%Y-%m")
-            return month_period(parsed.year, parsed.month)
+            if value:
+                datetime.strptime(value, "%Y-%m")
+            return month_period(today.year, today.month)
         if kind in (PERIOD_DAY, None, ""):
-            return day_period(datetime.strptime(value, "%Y-%m-%d").date() if value else today)
-    except ValueError:
+            selected = datetime.strptime(value, "%Y-%m-%d").date() if value else today
+            if selected > date.min:
+                return day_period(min(selected, today))
+    except (ValueError, OverflowError):
         pass
     raise ReportError("Ngày/tháng báo cáo không hợp lệ.")
 

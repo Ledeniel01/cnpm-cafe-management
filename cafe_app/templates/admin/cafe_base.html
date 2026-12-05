@@ -1,16 +1,79 @@
-{% extends 'admin/base.html' %}
+{% extends "admin/base.html" %}
+{% import "ops/components.html" as ui with context %}
+
+{% macro nav_link(endpoint, icon, label) %}
+{% set active = request.blueprint == endpoint.split('.')[0] %}
+<a class="admin-nav-link{% if active %} is-active{% endif %}" href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}>
+    <span class="admin-nav-icon fa {{ icon }}" aria-hidden="true"></span><span>{{ label }}</span>
+</a>
+{% endmacro %}
+
 {% block head_css %}
-  {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ops.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
 {% endblock %}
-{% block access_control %}
-  {% if current_user.is_authenticated %}
-  <div class="navbar-text ml-auto mr-3 admin-user">
-    {{ current_user.full_name or current_user.username }}
-  </div>
-  <form method="post" action="{{ url_for('auth.logout') }}" class="form-inline">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-sm btn-outline-light">Đăng xuất</button>
-  </form>
-  {% endif %}
+
+{% block page_body %}
+<div class="ops-surface admin-shell" lang="vi">
+    <a class="ops-skip" href="#ops-main">Đến nội dung</a>
+    <aside class="admin-sidebar">
+        <div class="admin-sidebar-top">
+            {{ ui.brand() }}
+            <button class="admin-nav-toggle" type="button" aria-controls="admin-navigation" aria-expanded="true" data-admin-nav-toggle hidden>
+                <span class="fa fa-bars" aria-hidden="true"></span> Menu
+            </button>
+        </div>
+        <nav class="admin-navigation" id="admin-navigation" aria-label="Điều hướng quản trị">
+            <div class="admin-nav-group">
+                {{ nav_link("admin.index", "fa-home", "Tổng quan") }}
+                {{ nav_link("admin_menu.index_view", "fa-cutlery", "Thực đơn") }}
+                {{ nav_link("admin_catalog.index", "fa-picture-o", "Ảnh & phân loại") }}
+                {{ nav_link("admin_table.index_view", "fa-th-large", "Bàn") }}
+                {{ nav_link("admin_fee.index_view", "fa-percent", "Phí dịch vụ") }}
+            </div>
+            <div class="admin-nav-group" aria-label="Kho">
+                <p class="admin-nav-label">Kho</p>
+                {{ nav_link("admin_ingredient.index_view", "fa-cubes", "Nguyên liệu") }}
+                {{ nav_link("admin_receipt.index", "fa-file-text-o", "Phiếu nhập kho") }}
+                {{ nav_link("admin_usage.index", "fa-calendar-o", "Dùng trong ngày") }}
+            </div>
+            <div class="admin-nav-group">
+                {{ nav_link("admin_report.index", "fa-bar-chart", "Báo cáo doanh thu") }}
+            </div>
+        </nav>
+    </aside>
+    <div class="admin-workspace">
+        <header class="admin-topbar">
+            <strong>Quản trị quán</strong>
+            <div class="ops-toolbar">
+                <a class="ops-home-link" href="{{ url_for('public.index') }}">Trang chủ</a>
+                {{ ui.account() }}
+                {{ ui.logout() }}
+            </div>
+        </header>
+        <main class="admin-content" id="ops-main">
+            {% block messages %}
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% for category, message in messages %}
+                    <div class="ops-notice ops-notice-{{ category if category != 'message' else 'info' }}"
+                         role="{{ 'alert' if category in ('error', 'danger') else 'status' }}">{{ message }}</div>
+                    {% endfor %}
+                {% endwith %}
+            {% endblock %}
+            {% set render_ctx = h.resolve_ctx() %}
+            {% block page_title %}
+            <header class="ops-heading">
+                <h1>{% if request.endpoint.endswith(".create_view") %}Thêm · {% elif request.endpoint.endswith(".edit_view") %}Chỉnh sửa · {% endif %}{{ admin_view.name }}</h1>
+            </header>
+            {% endblock %}
+            {% block body %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block tail_js %}
+{{ super() }}
+<script src="{{ url_for('static', filename='js/admin-ui.js') }}" defer></script>
 {% endblock %}

@@ -52,11 +52,26 @@ class DiningTable(TimestampMixin, db.Model):
     is_active = db.Column(db.Boolean, nullable=False, default=True)
 
 
+class MenuCategory(db.Model):
+    __tablename__ = "menu_categories"
+    name = db.Column(db.String(50), primary_key=True)
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+
+
+class HomeSlide(db.Model):
+    __tablename__ = "home_slides"
+    id = db.Column(db.Integer, primary_key=True)
+    filename = db.Column(db.String(48), nullable=False, unique=True)
+    alt_text = db.Column(db.String(120), nullable=False, default="")
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+
+
 class MenuItem(TimestampMixin, db.Model):
     __tablename__ = "menu_items"
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False, unique=True)
     category = db.Column(db.String(50), nullable=False, default="")
+    image_filename = db.Column(db.String(48), nullable=True)
     unit = db.Column(db.String(20), nullable=False, default="ly")
     price = db.Column(Money, nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
