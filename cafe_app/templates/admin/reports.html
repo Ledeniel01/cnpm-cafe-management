@@ -1,0 +1,106 @@
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<div class="py-3 report-page">
+  <h1 class="h3 mb-3">Báo cáo doanh thu</h1>
+
+  <form method="get" class="form-inline mb-3 report-filter">
+    <div class="btn-group btn-group-sm btn-group-toggle mr-3" role="group" aria-label="Loại báo cáo">
+      <a href="{{ url_for('.index', kind='day') }}" class="btn btn-outline-primary {% if kind == 'day' %}active{% endif %}">Theo ngày</a>
+      <a href="{{ url_for('.index', kind='month') }}" class="btn btn-outline-primary {% if kind == 'month' %}active{% endif %}">Theo tháng</a>
+    </div>
+    <input type="hidden" name="kind" value="{{ kind }}">
+    {% if kind == 'month' %}
+      <label for="month" class="mr-2">Tháng</label>
+      <input type="month" id="month" name="month" class="form-control form-control-sm mr-2"
+             value="{{ period.start.strftime('%Y-%m') }}">
+    {% else %}
+      <label for="date" class="mr-2">Ngày</label>
+      <input type="date" id="date" name="date" class="form-control form-control-sm mr-2"
+             value="{{ period.start.isoformat() }}">
+    {% endif %}
+    <button type="submit" class="btn btn-sm btn-primary">Xem</button>
+  </form>
+
+  <p class="text-muted small">
+    Doanh thu {{ period.label }} theo giờ Việt Nam, chỉ tính hóa đơn <strong>đã thanh toán</strong>
+    theo ngày thanh toán; số tiền lấy từ hóa đơn đã lưu (đổi giá menu sau đó không ảnh hưởng).
+  </p>
+
+  <div class="row report-cards">
+    <div class="col-md-4 mb-3"><div class="card admin-card"><div class="card-body">
+      <div class="text-muted small">Tiền món</div>
+      <div class="h4 mb-0" data-test="items">{{ vnd(summary.items_vnd) }}</div>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card admin-card"><div class="card-body">
+      <div class="text-muted small">Phí phục vụ</div>
+      <div class="h4 mb-0" data-test="fee">{{ vnd(summary.fee_vnd) }}</div>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card admin-card border-primary"><div class="card-body">
+      <div class="text-muted small">Tổng thu</div>
+      <div class="h4 mb-0 text-primary" data-test="total">{{ vnd(summary.total_vnd) }}</div>
+    </div></div></div>
+  </div>
+
+  <div class="row mb-3">
+    <div class="col-md-4"><div class="report-count">Hóa đơn đã trả: <strong data-test="paid">{{ summary.paid_count }}</strong></div></div>
+    <div class="col-md-4"><div class="report-count">Đơn chưa trả (tạo trong kỳ): <strong data-test="unpaid">{{ summary.unpaid_count }}</strong></div></div>
+    <div class="col-md-4"><div class="report-count">Đơn đã hủy (hủy trong kỳ): <strong data-test="cancelled">{{ summary.cancelled_count }}</strong></div></div>
+  </div>
+  <p class="text-muted small">Đơn chưa trả và đơn hủy chỉ được đếm, không cộng vào doanh thu.</p>
+
+  {% if kind == 'month' %}
+  <h2 class="h5 mt-4">Doanh thu từng ngày trong {{ period.label }}</h2>
+  <table class="table table-sm report-daily">
+    <thead><tr><th>Ngày</th><th class="text-right">Hóa đơn</th><th class="text-right">Tiền món</th>
+      <th class="text-right">Phí</th><th class="text-right">Tổng thu</th></tr></thead>
+    <tbody>
+      {% for d in daily if d.paid_count %}
+      <tr><td>{{ d.date.strftime('%d/%m/%Y') }}</td><td class="text-right">{{ d.paid_count }}</td>
+        <td class="text-right">{{ vnd(d.items_vnd) }}</td><td class="text-right">{{ vnd(d.fee_vnd) }}</td>
+        <td class="text-right">{{ vnd(d.total_vnd) }}</td></tr>
+      {% else %}
+      <tr><td colspan="5" class="text-muted">Tháng này chưa có hóa đơn đã thanh toán.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <h2 class="h5 mt-4">Tỷ lệ món bán theo số lượng — {{ month.label }}</h2>
+  {% if share['items'] %}
+  <div class="row">
+    <div class="col-lg-5 mb-3">
+      <div class="chart-box"><canvas id="item-share-chart" aria-label="Biểu đồ tỷ lệ món bán" role="img"></canvas></div>
+      <p id="chart-fallback" class="text-muted small d-none">Không tải được Chart.js; xem số liệu ở bảng bên cạnh.</p>
+    </div>
+    <div class="col-lg-7">
+      <table class="table table-sm">
+        <thead><tr><th>Món</th><th class="text-right">Số lượng</th><th class="text-right">Tỷ lệ</th>
+          <th class="text-right">Doanh thu món</th></tr></thead>
+        <tbody>
+          {% for i in share['items'] %}
+          <tr><td>{{ i.name }}</td><td class="text-right">{{ i.quantity }}</td>
+            <td class="text-right" data-test="percent">{{ i.percent|string|replace('.0', '')|replace('.', ',') }}%</td>
+            <td class="text-right">{{ vnd(i.revenue_vnd) }}</td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><th>Tổng</th><th class="text-right">{{ share.total_quantity }}</th><th class="text-right">100%</th><th></th></tr></tfoot>
+      </table>
+    </div>
+  </div>
+  <script type="application/json" id="item-share-data">{{ chart_data|tojson }}</script>
+  {% else %}
+  <div class="alert alert-light border" data-test="empty-month">
+    {{ month.label|capitalize }} chưa có món nào được bán từ hóa đơn đã thanh toán, nên chưa có biểu đồ.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block tail %}
+{{ super() }}
+{% if share['items'] %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+{% endif %}
+{% endblock %}
