@@ -1,0 +1,389 @@
+/* Màu, kiểu chữ và thành phần dùng chung cho khu vực vận hành Kitty Cafe. */
+:root {
+    color-scheme: light;
+    --ops-espresso: #3d2519;
+    --ops-coffee: #684731;
+    --ops-caramel: #c5a47e;
+    --ops-cream: #f8f5ef;
+    --ops-paper: #fffefa;
+    --ops-ink: #30271f;
+    --ops-muted: #675b51;
+    --ops-line: #e7ddd1;
+    --ops-soft: #f2ebe2;
+    --ops-accent-soft: #f5ebe1;
+    --ops-green: #255d43;
+    --ops-green-soft: #e7f3eb;
+    --ops-amber: #754605;
+    --ops-amber-soft: #fff3d6;
+    --ops-red: #a02d38;
+    --ops-red-soft: #fceef0;
+    --ops-blue: #26557b;
+    --ops-blue-soft: #e9f2fa;
+    --ops-radius: 14px;
+    --ops-shadow: 0 2px 6px rgba(61, 37, 25, .045);
+    --ops-focus: #935823;
+    --ops-font: "Segoe UI", system-ui, sans-serif;
+}
+
+.ops-surface {
+    margin: 0;
+    background: var(--ops-cream);
+    color: var(--ops-ink);
+    font-family: var(--ops-font);
+    font-size: .9375rem;
+    line-height: 1.5;
+}
+
+.ops-surface *,
+.ops-surface *::before,
+.ops-surface *::after {
+    box-sizing: border-box;
+}
+
+.ops-surface :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ops-focus);
+    outline-offset: 3px;
+}
+
+.ops-skip,
+.ops-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.ops-skip:focus {
+    top: 8px;
+    left: 8px;
+    z-index: 10;
+    width: auto;
+    height: auto;
+    padding: 8px 12px;
+    clip-path: none;
+    background: var(--ops-paper);
+    color: var(--ops-espresso);
+}
+
+.ops-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .8rem 1rem;
+    margin-block-end: 1.25rem;
+}
+
+.ops-heading h1,
+.ops-page-title {
+    margin: 0;
+    color: var(--ops-espresso);
+    font-size: clamp(1.6rem, 3.2vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: -.032em;
+    line-height: 1.14;
+    overflow-wrap: anywhere;
+}
+
+.ops-heading p {
+    margin: .4rem 0 0;
+    color: var(--ops-muted);
+}
+
+.ops-panel {
+    min-width: 0;
+    border: 1px solid var(--ops-line);
+    border-radius: var(--ops-radius);
+    background: var(--ops-paper);
+    box-shadow: var(--ops-shadow);
+}
+
+.ops-panel-header,
+.ops-panel-footer {
+    padding: 1rem 1.2rem;
+}
+
+.ops-panel-header h2,
+.ops-panel h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+
+.ops-panel-header p {
+    margin: .25rem 0 0;
+    color: var(--ops-muted);
+    font-size: .875rem;
+}
+
+.ops-panel-footer {
+    border-top: 1px solid var(--ops-line);
+}
+
+.ops-brand,
+.ops-toolbar,
+.ops-actions {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+
+.ops-brand {
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.ops-brand:hover {
+    color: inherit;
+    text-decoration: none;
+}
+
+.ops-monogram {
+    display: grid;
+    flex: 0 0 2.2rem;
+    width: 2.2rem;
+    height: 2.2rem;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    color: inherit;
+    font-family: Georgia, serif;
+    font-size: 1.05rem;
+}
+
+.ops-brand-name {
+    font-family: Georgia, serif;
+    font-size: 1.28rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ops-logo-image {
+    display: block;
+    width: auto;
+    max-width: 152px;
+    height: 38px;
+    object-fit: contain;
+}
+
+.ops-toolbar,
+.ops-actions {
+    flex-wrap: wrap;
+}
+
+.ops-logout {
+    margin: 0;
+}
+
+.ops-account {
+    display: grid;
+    min-width: 0;
+    max-width: 205px;
+    line-height: 1.25;
+}
+
+.ops-account-name {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.ops-account-role {
+    margin-top: .15rem;
+    color: var(--ops-muted);
+    font-size: .75rem;
+}
+
+.ops-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-height: 2.5rem;
+    padding: .45rem .85rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--ops-espresso);
+    background: var(--ops-soft);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 650;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+}
+
+.ops-button:hover {
+    text-decoration: none;
+}
+
+.ops-button-primary {
+    background: var(--ops-espresso);
+    color: white;
+}
+
+.ops-button-primary:hover {
+    background: var(--ops-coffee);
+    color: white;
+}
+
+.ops-button-plain {
+    border-color: var(--ops-line);
+    background: var(--ops-paper);
+}
+
+.ops-button-plain:hover {
+    border-color: var(--ops-caramel);
+    background: var(--ops-soft);
+    color: var(--ops-espresso);
+}
+
+.ops-button-success {
+    background: var(--ops-green);
+    color: white;
+}
+
+.ops-button-success:hover {
+    background: #1d4b36;
+    color: white;
+}
+
+.ops-button-danger {
+    border-color: #e0a9ad;
+    background: var(--ops-red-soft);
+    color: var(--ops-red);
+}
+
+.ops-button-danger:hover {
+    background: #f7dfe2;
+    color: var(--ops-red);
+}
+
+.ops-home-link,
+.ops-back-link {
+    color: var(--ops-coffee);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .22em;
+}
+
+.ops-badge {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: .22rem .55rem;
+    border-radius: 999px;
+    font-size: .79rem;
+    font-weight: 650;
+    line-height: 1.4;
+}
+
+.ops-badge-green,
+.ops-notice-success {
+    background: var(--ops-green-soft);
+    color: var(--ops-green);
+}
+
+.ops-badge-blue,
+.ops-notice-info {
+    background: var(--ops-blue-soft);
+    color: var(--ops-blue);
+}
+
+.ops-badge-amber,
+.ops-notice-warning {
+    background: var(--ops-amber-soft);
+    color: var(--ops-amber);
+}
+
+.ops-badge-red,
+.ops-notice-error,
+.ops-notice-danger {
+    background: var(--ops-red-soft);
+    color: var(--ops-red);
+}
+
+.ops-badge-neutral {
+    background: var(--ops-soft);
+    color: var(--ops-muted);
+}
+
+.ops-notice {
+    margin-block-end: 1rem;
+    padding: .7rem 1rem;
+    border: 1px solid var(--ops-line);
+    border-radius: 9px;
+    overflow-wrap: anywhere;
+}
+
+.ops-notice p,
+.ops-empty p {
+    margin: .25rem 0 0;
+}
+
+.ops-empty {
+    padding: 2.4rem 1rem;
+    text-align: center;
+}
+
+.ops-empty p {
+    color: var(--ops-muted);
+}
+
+.ops-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-color: var(--ops-caramel) var(--ops-cream);
+}
+
+.ops-table {
+    width: 100%;
+    min-width: 30rem;
+    border-collapse: collapse;
+}
+
+.ops-table th,
+.ops-table td {
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--ops-line);
+    text-align: left;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+.ops-table thead th {
+    background: var(--ops-soft);
+    color: var(--ops-espresso);
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.ops-table tbody tr:hover {
+    background: #fbf6ed;
+}
+
+.ops-table tbody tr:last-child > * {
+    border-bottom: 0;
+}
+
+.ops-table .ops-number {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ops-number,
+.ops-time {
+    font-variant-numeric: tabular-nums;
+}
+
+.ops-order-code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-weight: 650;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}

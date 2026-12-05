@@ -1,0 +1,64 @@
+{% extends 'admin/master.html' %}
+
+{% block page_title %}{% endblock %}
+
+{% block body %}
+<div class="ops-panel admin-section">
+  <h1 class="ops-page-title mb-1">Lượng nguyên liệu dùng trong ngày</h1>
+  <p class="text-muted small mb-3">
+    Ghi <strong>tổng</strong> lượng đã dùng của mỗi nguyên liệu trong ngày. Sửa lại số đã ghi thì tồn chỉ thay đổi theo
+    phần chênh lệch (vd: đã ghi 8, sửa thành 9 thì trừ thêm 1). Không cho phép tồn âm.
+    Nguyên liệu dưới {{ threshold }} đơn vị được đánh dấu <span class="badge badge-warning">Sắp hết</span>.
+  </p>
+
+  <form method="get" class="form-inline mb-3">
+    <label for="date" class="mr-2">Ngày</label>
+    <input type="date" id="date" name="date" class="form-control form-control-sm mr-2"
+           value="{{ usage_date.isoformat() }}" max="{{ today.isoformat() }}">
+    <button type="submit" class="btn btn-sm btn-outline-primary">Xem</button>
+    {% if usage_date != today %}
+    <a href="{{ url_for('.index') }}" class="btn btn-sm btn-link">Hôm nay</a>
+    {% endif %}
+  </form>
+
+  {% if ingredients %}
+  <div class="ops-table-wrap" role="region" aria-label="Lượng dùng nguyên liệu" tabindex="0">
+  <table class="table table-sm usage-table">
+    <thead>
+      <tr>
+        <th>Nguyên liệu</th>
+        <th class="text-right">Tồn hiện tại</th>
+        <th class="text-right">Đã ghi ngày {{ usage_date.strftime('%d/%m/%Y') }}</th>
+        <th style="width:280px">Tổng lượng dùng trong ngày</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ing in ingredients %}
+      <tr>
+        <td>{{ ing.name }}{% if not ing.is_active %} <span class="badge badge-secondary">Ngừng dùng</span>{% endif %}</td>
+        <td class="text-right">{{ stock_badge(ing.stock_qty, ing.unit) }}</td>
+        <td class="text-right">{{ (format_qty(used[ing.id]) ~ ' ' ~ ing.unit) if ing.id in used else '—' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('.save') }}" class="form-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="ingredient_id" value="{{ ing.id }}">
+            <input type="hidden" name="usage_date" value="{{ usage_date.isoformat() }}">
+            <input type="text" inputmode="decimal" name="used_quantity" required
+                   class="form-control form-control-sm mr-2" style="width:120px"
+                   value="{{ format_qty(used[ing.id]) if ing.id in used else '' }}" placeholder="vd: 8 hoặc 0,5">
+            <span class="mr-2 small text-muted">{{ ing.unit }}</span>
+            <button type="submit" class="btn btn-sm btn-primary">Lưu</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="alert alert-light border">
+    Chưa có nguyên liệu đang dùng. <a href="{{ url_for('admin_ingredient.create_view') }}">Thêm nguyên liệu</a>.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -8,6 +8,7 @@ from secrets import token_hex
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.orm.exc import StaleDataError
 
 from .. import constants as C
@@ -29,7 +30,7 @@ def get_menu_items():
     )
     return [
         {"id": m.id, "name": m.name, "category": m.category, "unit": m.unit,
-         "price_vnd": int(m.price), "price": int(m.price)}
+         "price_vnd": int(m.price), "price": int(m.price), "image_filename": m.image_filename}
         for m in rows
     ]
 
@@ -146,6 +147,16 @@ def _order_details(payload):
         "note": _text(payload, "note", "Ghi chú", 255),
     }
     return details, _cart_quantities(payload.get("items"))
+
+
+def quote_order(payload):
+    """Kiểm thông tin giao nhận trước khi mở hóa đơn xem trước."""
+    details, quantities = _order_details(payload)
+    if details["table_id"] is not None:
+        table = db.session.get(DiningTable, details["table_id"])
+        if table is None or not table.is_active:
+            raise OrderError("BAD_TABLE", "Bàn không còn khả dụng. Vui lòng chọn bàn khác.")
+    return _quote(quantities)
 
 
 def _existing_order(key, fingerprint):
@@ -265,3 +276,102 @@ def fulfill_order(order_id, *, actor_id, expected_version):
 
 def mark_order_paid(order_id, *, actor_id, expected_version):
     return _change_order(order_id, actor_id=actor_id, expected_version=expected_version, action="pay")
+
+
+def _reason(value, label):
+    if not isinstance(value, str):
+        raise OrderError("BAD_INPUT", f"{label} không hợp lệ.")
+    value = value.strip()
+    if not value or len(value) > 255 or "\x00" in value:
+        raise OrderError("BAD_REASON", f"Hãy nhập {label.lower()} (tối đa 255 ký tự).")
+    return value
+
+
+def _mutate_order(order_id, *, actor_id, expected_version, mutate):
+    if not _valid_id(order_id) or not _valid_id(actor_id) or not _valid_id(expected_version):
+        raise OrderError("BAD_INPUT", "Thông tin thao tác không hợp lệ.")
+    try:
+        actor = db.session.get(User, actor_id)
+        if not actor or not actor.is_active or actor.role not in (C.ROLE_STAFF, C.ROLE_ADMIN):
+            raise OrderError("FORBIDDEN", "Tài khoản không có quyền thực hiện thao tác này.")
+        order = db.session.execute(
+            select(Order).where(Order.id == order_id).with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if order is None:
+            raise OrderError("NOT_FOUND", "Không tìm thấy đơn.")
+        if order.version != expected_version:
+            raise OrderError("ORDER_CHANGED", "Đơn đã thay đổi. Hãy tải lại trang.")
+        if order.status == C.STATUS_CANCELLED:
+            raise OrderError("BAD_STATUS", "Đơn đã hủy, không thể thay đổi.")
+        if order.payment_status == C.PAYMENT_PAID:
+            raise OrderError("BAD_STATUS", "Đơn đã thanh toán, không thể sửa hoặc hủy.")
+        now = utcnow()
+        mutate(order, actor, now)
+        order.updated_at = now
+        flag_modified(order, "updated_at")  # luôn có UPDATE để version tăng
+        db.session.commit()
+        return order
+    except StaleDataError as error:
+        db.session.rollback()
+        raise OrderError("ORDER_CHANGED", "Đơn đã thay đổi. Hãy tải lại trang.") from error
+    except (OrderError, SQLAlchemyError):
+        db.session.rollback()
+        raise
+
+
+def edit_order_items(order_id, *, actor_id, expected_version, items):
+    quantities = _cart_quantities(items)
+
+    def mutate(order, actor, now):
+        lines = {line.menu_item_id: line for line in order.items}
+        new_ids = [item_id for item_id in quantities if item_id not in lines]
+        menu = {m.id: m for m in db.session.scalars(
+            select(MenuItem).where(MenuItem.id.in_(new_ids), MenuItem.is_active.is_(True))
+        )} if new_ids else {}
+        if len(menu) != len(new_ids):
+            raise OrderError("ITEM_UNAVAILABLE", "Có món đã ngừng bán hoặc không tồn tại.")
+        for item_id, line in lines.items():
+            if item_id not in quantities:
+                order.items.remove(line)
+        for item_id, quantity in quantities.items():
+            line = lines.get(item_id)
+            if line is not None:
+                line.quantity = quantity
+                line.line_total = int(line.unit_price) * quantity
+            else:
+                item = menu[item_id]
+                order.items.append(OrderItem(
+                    menu_item_id=item.id, item_name=item.name, unit=item.unit,
+                    unit_price=int(item.price), quantity=quantity,
+                    line_total=int(item.price) * quantity,
+                ))
+        subtotal = sum(int(line.unit_price) * line.quantity for line in order.items)
+        fee = int((Decimal(subtotal) * Decimal(order.service_fee_rate) / 100)
+                  .quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        if subtotal + fee > C.MAX_AMOUNT_VND:
+            raise OrderError("TOTAL_TOO_LARGE", "Tổng tiền vượt giới hạn. Hãy giảm số lượng món.")
+        order.subtotal, order.fee_amount, order.total = subtotal, fee, subtotal + fee
+
+    return _mutate_order(order_id, actor_id=actor_id, expected_version=expected_version, mutate=mutate)
+
+
+def set_unpaid_reason(order_id, *, actor_id, expected_version, reason):
+    reason = _reason(reason, "Lý do chưa trả")
+
+    def mutate(order, actor, now):
+        order.unpaid_reason = reason
+
+    return _mutate_order(order_id, actor_id=actor_id, expected_version=expected_version, mutate=mutate)
+
+
+def cancel_order(order_id, *, actor_id, expected_version, reason):
+    reason = _reason(reason, "Lý do hủy")
+
+    def mutate(order, actor, now):
+        order.status = C.STATUS_CANCELLED
+        order.cancel_reason = reason
+        order.cancelled_at = now
+        order.cancelled_by_id = actor.id
+
+    return _mutate_order(order_id, actor_id=actor_id, expected_version=expected_version, mutate=mutate)

@@ -1,32 +1,74 @@
-{% extends "base.html" %}
-{% block title %}Đơn hàng nội bộ | Quán Cafe{% endblock %}
+{% extends "staff/layout.html" %}
+{% import "ops/components.html" as ui %}
+{% block title %}Đơn hàng | Kitty Cafe{% endblock %}
+
 {% block content %}
-<h1>Đơn hàng nội bộ</h1>
-<form method="post" action="{{ url_for('auth.logout') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit">Đăng xuất</button>
-</form>
+<header class="ops-heading">
+    <div>
+        <h1>Đơn hàng</h1>
+        {% if orders.total %}
+        <p>{{ orders.total }} đơn · Hiển thị {{ orders.first }}–{{ orders.last }}</p>
+        {% endif %}
+    </div>
+</header>
+
 {% if orders.items %}
-<table>
-    <thead><tr><th>Mã đơn</th><th>Giờ đặt</th><th>Tiến độ</th><th>Thanh toán</th><th>Tổng tiền</th></tr></thead>
-    <tbody>
-    {% for order in orders.items %}
-        <tr>
-            <td><a href="{{ url_for('staff.order_detail', order_id=order.id) }}">{{ order.code }}</a></td>
-            <td>{{ order.created_at|cafe_vn_time }}</td>
-            <td>{{ statuses[order.status] }}</td>
-            <td>{{ "Đã trả" if order.payment_status == "PAID" else "Chưa trả" }}</td>
-            <td>{{ order.total|cafe_vnd }}</td>
-        </tr>
-    {% endfor %}
-    </tbody>
-</table>
-<nav aria-label="Trang đơn hàng">
-    {% if orders.has_prev %}<a href="{{ url_for('staff.index', page=orders.prev_num) }}">Trang trước</a>{% endif %}
-    <span>Trang {{ orders.page }} / {{ orders.pages }}</span>
-    {% if orders.has_next %}<a href="{{ url_for('staff.index', page=orders.next_num) }}">Trang sau</a>{% endif %}
-</nav>
+<section class="ops-panel staff-order-list" aria-label="Danh sách đơn hàng">
+    <div class="ops-table-wrap" role="region" aria-label="Bảng danh sách đơn hàng" tabindex="0">
+        <table class="ops-table staff-table">
+            <thead>
+                <tr>
+                    <th scope="col">Mã đơn</th>
+                    <th scope="col">Giờ đặt</th>
+                    <th scope="col">Tiến độ</th>
+                    <th scope="col">Thanh toán</th>
+                    <th scope="col" class="ops-number">Tổng tiền</th>
+                    <th scope="col">Ghi nhận</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders.items %}
+                <tr>
+                    <th scope="row">
+                        <a class="ops-order-code" href="{{ url_for('staff.order_detail', order_id=order.id) }}">{{ order.code }}</a>
+                        <small>{{ "Tại quán" if order.order_type == "DINE_IN" else "Giao hàng" }}</small>
+                    </th>
+                    <td><span class="ops-time">{{ order.created_at|cafe_vn_time }}</span></td>
+                    <td>{{ ui.order_progress(order.status, statuses[order.status]) }}</td>
+                    <td>{{ ui.order_payment(order.payment_status, order.status == "CANCELLED") }}</td>
+                    <td class="ops-number"><strong>{{ order.total|cafe_vnd }}</strong></td>
+                    <td class="staff-order-note">
+                        {% if order.status == "CANCELLED" %}
+                        <small>Lý do hủy</small>
+                        <span class="staff-reason" title="{{ order.cancel_reason or '' }}">{{ order.cancel_reason or "—" }}</span>
+                        {% elif order.payment_status == "UNPAID" %}
+                        <small>Lý do chưa trả</small>
+                        <span class="staff-reason" title="{{ order.unpaid_reason or '' }}">{{ order.unpaid_reason or "—" }}</span>
+                        {% else %}
+                        <span aria-label="Không có ghi nhận">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <nav class="staff-pagination" aria-label="Trang đơn hàng">
+        <span>Trang {{ orders.page }} / {{ orders.pages }}</span>
+        <div class="ops-actions">
+            {% if orders.has_prev %}
+            <a class="ops-button ops-button-plain" href="{{ url_for('staff.index', page=orders.prev_num) }}">‹ Trang trước</a>
+            {% endif %}
+            {% if orders.has_next %}
+            <a class="ops-button ops-button-plain" href="{{ url_for('staff.index', page=orders.next_num) }}">Trang sau ›</a>
+            {% endif %}
+        </div>
+    </nav>
+</section>
 {% else %}
-<p>Trang này chưa có đơn.</p>
+<div class="ops-panel ops-empty">
+    <h2>Chưa có đơn hàng</h2>
+    <p>Đơn mới từ trang đặt món sẽ hiện ở đây.</p>
+</div>
 {% endif %}
 {% endblock %}
